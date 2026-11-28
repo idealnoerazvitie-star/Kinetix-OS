@@ -39,6 +39,9 @@ jobs:
       - name: Test performance configuration
         run: bash tests/test-performance-config.sh
 
+      - name: Test complete desktop suite
+        run: bash tests/test-complete-suite.sh
+
       - name: Build ISO and run QEMU boot smoke test
         shell: bash
         run: |

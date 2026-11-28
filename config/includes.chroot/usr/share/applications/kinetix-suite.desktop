@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Kinetix Tools
+Name[ru]=Инструменты Kinetix
+Comment=Open the Kinetix desktop tools suite
+Comment[ru]=Открыть набор системных инструментов Kinetix
+Exec=kinetix-suite menu
+Icon=applications-system
+Terminal=false
+Categories=System;Settings;
