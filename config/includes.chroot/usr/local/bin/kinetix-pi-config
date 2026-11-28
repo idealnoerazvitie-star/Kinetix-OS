@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+ADMIN=/usr/local/lib/kinetix/kinetix-admin
+usage() { echo "Usage: kinetix-pi-config [--enable|--disable] <i2c|spi|uart|onewire|camera|audio>"; }
+if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then usage; exit 0; fi
+if [[ "${1:-}" == "--enable" || "${1:-}" == "--disable" ]]; then
+  action="${1#--}"; feature="${2:-}"
+else
+  command -v kdialog >/dev/null || { usage >&2; exit 2; }
+  feature="$(kdialog --title "Raspberry Pi interfaces" --menu "Choose a hardware interface" i2c "I2C" spi "SPI" uart "Serial UART" onewire "1-Wire" camera "Camera auto-detection" audio "Onboard audio")" || exit 0
+  action="$(kdialog --menu "Choose an action" enable "Enable" disable "Disable")" || exit 0
+fi
+case "$feature" in i2c|spi|uart|onewire|camera|audio) ;; *) usage >&2; exit 2;; esac
+[[ "$action" == enable || "$action" == disable ]] || { usage >&2; exit 2; }
+if command -v pkexec >/dev/null 2>&1; then
+  pkexec "$ADMIN" set-pi-interface "$feature" "$action"
+else
+  echo "pkexec is required to edit the Raspberry Pi boot configuration." >&2
+  exit 1
+fi

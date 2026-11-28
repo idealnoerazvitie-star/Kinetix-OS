@@ -31,6 +31,42 @@ case "$action" in
     apt-get --fix-broken install -y
     apt-get update
     ;;
+  set-pi-interface)
+    feature="$value"
+    state="${3:-}"
+    [[ -r /proc/device-tree/model ]] || { echo "No Raspberry Pi device tree detected." >&2; exit 1; }
+    grep -qi "Raspberry Pi" /proc/device-tree/model || { echo "This operation is only supported on Raspberry Pi hardware." >&2; exit 1; }
+    case "$feature:$state" in
+      i2c:enable|i2c:disable) key="dtparam=i2c_arm"; setting="${state/enable/on}"; [[ "$state" == enable ]] || setting=off; line="$key=$setting" ;;
+      spi:enable|spi:disable) key="dtparam=spi"; setting=on; [[ "$state" == enable ]] || setting=off; line="$key=$setting" ;;
+      uart:enable|uart:disable) key="enable_uart"; setting=1; [[ "$state" == enable ]] || setting=0; line="$key=$setting" ;;
+      onewire:enable|onewire:disable) key="dtoverlay=w1-gpio"; line="$key" ;;
+      camera:enable|camera:disable) key="camera_auto_detect"; setting=1; [[ "$state" == enable ]] || setting=0; line="$key=$setting" ;;
+      audio:enable|audio:disable) key="dtparam=audio"; setting=on; [[ "$state" == enable ]] || setting=off; line="$key=$setting" ;;
+      *) echo "Unsupported Raspberry Pi interface or state." >&2; exit 2 ;;
+    esac
+    if [[ "$feature" == onewire && "$state" == disable ]]; then line=""; fi
+    config=""
+    for candidate in /boot/firmware/config.txt /boot/config.txt; do [[ -f "$candidate" ]] && { config="$candidate"; break; }; done
+    [[ -n "$config" && -w "$config" ]] || { echo "Writable Raspberry Pi boot config.txt was not found." >&2; exit 1; }
+    backup="$config.kinetix-backup.$(date +%Y%m%d%H%M%S)"
+    cp -a -- "$config" "$backup"
+    temp="$(mktemp "${config}.XXXXXX")"
+    case "$feature" in
+      i2c) pattern="^[[:space:]]*dtparam=i2c_arm=" ;;
+      spi) pattern="^[[:space:]]*dtparam=spi=" ;;
+      uart) pattern="^[[:space:]]*enable_uart=" ;;
+      onewire) pattern="^[[:space:]]*dtoverlay=w1-gpio([,[:space:]]|$)" ;;
+      camera) pattern="^[[:space:]]*camera_auto_detect=" ;;
+      audio) pattern="^[[:space:]]*dtparam=audio=" ;;
+    esac
+    awk -v pattern="$pattern" '$0 !~ pattern' "$config" > "$temp"
+    if [[ -n "$line" ]]; then printf '\n# Managed by Kinetix Control Centre\n%s\n' "$line" >> "$temp"; fi
+    chmod --reference="$config" "$temp"
+    chown --reference="$config" "$temp"
+    mv -f -- "$temp" "$config"
+    echo "Updated $feature in $config. Reboot to apply the change. Backup: $backup"
+    ;;
   *)
     echo "Unsupported Kinetix admin action." >&2
     exit 2
