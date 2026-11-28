@@ -31,8 +31,9 @@ Open **Kinetix Control Centre** or run `kinetix-suite menu`.
   Rust and Cargo tools.
 - **Welcome:** provides a repeatable first-run checklist.
 - **Cloud:** optional rclone setup. Kinetix does not configure a provider or
-  start a sync automatically. Review source/destination carefully; `rclone
-  sync` can delete files at the destination.
+  start a transfer automatically. Copy is available after explicit path entry;
+  sync first runs a dry-run and requires a second confirmation because it can
+  delete files at the destination.
 - **Local AI:** optional Ollama integration if the user separately installs
   it and downloads a model. No cloud AI API, key or model download is bundled.
 - **Network:** NetworkManager connections, device status, routes, DNS and Wi-Fi

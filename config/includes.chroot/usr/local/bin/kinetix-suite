@@ -109,13 +109,34 @@ case "${1:-menu}" in
     case "$choice" in
       config) terminal rclone config ;;
       list) terminal rclone listremotes ;;
-      help) say "First run Configure cloud provider. Then use rclone copy or sync only after checking the source and destination. The sync command can delete destination files; Kinetix does not run it automatically." ;;
+      copy|sync)
+        source="$(kdialog --inputbox "Enter the source path (local path or configured remote:path)." "$HOME")" || exit 0
+        destination="$(kdialog --inputbox "Enter the destination path (local path or configured remote:path)." "")" || exit 0
+        [[ -n "$source" && -n "$destination" ]] || exit 0
+        if [[ "$choice" == "copy" ]]; then
+          confirm "Copy files from $source to $destination? Existing destination files may be overwritten, but unrelated files are not deleted." || exit 0
+          terminal rclone copy "$source" "$destination" --progress
+        else
+          confirm "Run a dry-run of sync from $source to $destination? Sync may delete destination files." || exit 0
+          terminal rclone sync --dry-run "$source" "$destination" --progress
+          confirm "Review the dry-run output. Proceed with the real sync? Files at the destination that are not in the source may be deleted." || exit 0
+          terminal rclone sync "$source" "$destination" --progress
+        fi
+        ;;
+      help) say "Configure a provider first. Copy transfers files without deleting unrelated destination files. Sync first performs a dry-run and then requires a second confirmation because it can delete destination files. Kinetix never starts transfers automatically." ;;
     esac
     ;;
   ai)
     if have ollama; then
       choice="$(kdialog --title "Kinetix Local AI" --menu "Ollama is installed. Models are downloaded only when you request them." run "Start a local chat" models "List downloaded models" start "Start Ollama service" cancel "Cancel")" || exit 0
-      case "$choice" in run) exec konsole -e ollama run "$(kdialog --inputbox "Enter an already downloaded model name" "llama3.2")" ;; models) terminal ollama list ;; start) as_root systemctl enable --now ollama ;;
+      case "$choice" in
+        run)
+          model="$(kdialog --inputbox "Enter an already downloaded model name" "llama3.2")" || exit 0
+          [[ -n "$model" ]] || exit 0
+          exec konsole -e ollama run "$model"
+          ;;
+        models) terminal ollama list ;;
+        start) as_root systemctl enable --now ollama ;;
       esac
     else
       say "Kinetix Local AI is an optional integration. Install Ollama separately, choose a model that fits your RAM and disk space, then reopen this tool. No data is sent to a cloud AI service by this placeholder."
