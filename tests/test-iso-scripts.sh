@@ -20,4 +20,6 @@ tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
 bash "$ROOT/scripts/hardware-report.sh" "$tmp"
 grep -q "read-only inventory" "$tmp"
+grep -q "Raspberry Pi / embedded hardware" "$tmp"
+grep -q "GPIO, I2C, SPI and camera access require" "$tmp"
 echo "ISO helper syntax and hardware-report smoke tests passed."
