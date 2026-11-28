@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+command -v kdialog >/dev/null || { echo "KDialog is required." >&2; exit 1; }
+ADMIN=/usr/local/lib/kinetix/kinetix-admin
+run_admin(){ command -v pkexec >/dev/null && pkexec "$ADMIN" "$@" || { kdialog --error "PolicyKit (pkexec) is unavailable."; return 1; }; }
+while true; do
+choice="$(kdialog --title "Kinetix Control Centre" --menu "Manage your Debian-based Kinetix system" system "System updates and package repair" hostname "Change device hostname" timezone "Set time zone" ssh "Enable or disable SSH remote access" network "Wi-Fi and network connections" bluetooth "Bluetooth devices" audio "Audio settings" display "Display and graphics settings" peripherals "GPIO, I2C, SPI and camera diagnostics" software "Install optional software bundles" imager "Prepare a Raspberry Pi SD card / USB drive" settings "Open KDE System Settings" quit "Close")" || exit 0
+case "$choice" in
+system) action="$(kdialog --menu "Choose operation" update "Install updates" repair "Repair packages" cancel "Cancel")" || continue; case "$action" in update) run_admin system-update;; repair) run_admin repair-packages;; esac ;;
+hostname) value="$(kdialog --inputbox "New hostname" "$(hostname)")" || continue; run_admin set-hostname "$value" ;;
+timezone) value="$(kdialog --inputbox "IANA time zone, e.g. Asia/Dubai" "$(timedatectl show -p Timezone --value)")" || continue; run_admin set-timezone "$value" ;;
+ssh) action="$(kdialog --menu "SSH remote access" enable "Enable SSH" disable "Disable SSH" cancel "Cancel")" || continue; [[ "$action" == cancel ]] || run_admin "${action}-ssh" ;;
+network) nm-connection-editor ;;
+bluetooth) blueman-manager ;;
+audio) pavucontrol ;;
+display) systemsettings kcm_kscreen ;;
+peripherals) konsole -e kinetix-hardware-report ;;
+software) bundle="$(kdialog --inputbox "Bundle name (see kinetix-bundle --list)" raspberry-pi)" || continue; konsole -e sudo kinetix-bundle "$bundle" ;;
+imager) kinetix-imager ;;
+settings) systemsettings ;;
+quit) exit 0 ;;
+esac
+done

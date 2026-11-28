@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Kinetix Control Centre
+Name[ru]=Центр управления Kinetix
+Comment=Configure and maintain your Kinetix OS system
+Comment[ru]=Настройка и обслуживание Kinetix OS
+Exec=kinetix-control-centre
+Icon=preferences-system
+Terminal=false
+Categories=Settings;System;

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Kinetix Imager
+Name[ru]=Установщик образов Kinetix
+Comment=Prepare bootable Raspberry Pi and Kinetix media
+Comment[ru]=Подготовка загрузочных SD-карт и USB-накопителей
+Exec=kinetix-imager
+Icon=media-flash
+Terminal=false
+Categories=System;Utility;
