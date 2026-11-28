@@ -61,7 +61,13 @@ case "${1:-menu}" in
     ;;
   backup-run)
     [[ -n "${2:-}" && -d "$2" && -w "$2" ]] || { echo "Destination must be an existing writable directory." >&2; exit 2; }
-    target="$2/Kinetix-Backup-$(date +%Y%m%d-%H%M%S)"
+    destination_real="$(realpath -m -- "$2")"
+    home_real="$(realpath -m -- "$HOME")"
+    if [[ "$destination_real" == "$home_real" || "$destination_real" == "$home_real/"* ]]; then
+      echo "Choose a backup destination outside your home directory to prevent recursive backups." >&2
+      exit 2
+    fi
+    target="$destination_real/Kinetix-Backup-$(date +%Y%m%d-%H%M%S)"
     mkdir -p "$target"
     rsync -a --human-readable --info=progress2 --exclude='.cache/' --exclude='.local/share/Trash/' "$HOME/" "$target/"
     printf '\nBackup completed: %s\n' "$target"

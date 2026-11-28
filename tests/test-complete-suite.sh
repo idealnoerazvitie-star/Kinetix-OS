@@ -8,6 +8,7 @@ done
 for script in "$ROOT/scripts/kinetix-suite" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-suite" "$ROOT/scripts/kinetix-control-centre" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-control-centre"; do
   bash -n "$script"
 done
+grep -Fq "Choose a backup destination outside your home directory" "$ROOT/scripts/kinetix-suite"
 cmp -s "$ROOT/scripts/kinetix-suite" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-suite"
 cmp -s "$ROOT/scripts/kinetix-control-centre" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-control-centre"
 for module in store drivers recovery backup gaming monitor appearance updates security terminal welcome cloud ai network developer pi power history; do
