@@ -4,6 +4,7 @@ live-config
 live-config-systemd
 systemd-sysv
 systemd-timesyncd
+zram-tools
 sudo
 locales
 keyboard-configuration

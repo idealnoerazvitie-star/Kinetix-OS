@@ -36,6 +36,9 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v7
 
+      - name: Test performance configuration
+        run: bash tests/test-performance-config.sh
+
       - name: Build ISO and run QEMU boot smoke test
         shell: bash
         run: |
