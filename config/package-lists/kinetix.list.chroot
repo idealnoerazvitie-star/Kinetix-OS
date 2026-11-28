@@ -10,7 +10,7 @@ locales
 keyboard-configuration
 console-setup
 
-# KDE Plasma desktop with familiar upstream themes and iconography
+# KDE Plasma desktop
 plasma-desktop
 plasma-workspace
 plasma-widgets-addons
@@ -34,6 +34,7 @@ dolphin
 dolphin-plugins
 discover
 plasma-discover-backend-flatpak
+plasma-systemmonitor
 kdeconnect
 systemsettings
 kwrite
@@ -88,7 +89,7 @@ mpv
 packagekit
 packagekit-tools
 
-# Raspberry Pi / maker / education inspired tools
+# Raspberry Pi / maker / education
 thonny
 python3-gpiozero
 gpiod
@@ -129,6 +130,21 @@ apt-listchanges
 power-profiles-daemon
 pciutils
 usbutils
+etckeeper
+apt-listchanges
+power-profiles-daemon
+gamemode
+ufw
+rclone
+lm-sensors
+smartmontools
+nvme-cli
+inxi
+build-essential
+rustc
+cargo
+python3-venv
+python3-pip
 
 # Live desktop essentials
 xserver-xorg

@@ -22,6 +22,18 @@ The real operating system is distributed as a bootable Debian Live ISO. On Windo
 
 The primary release target is **amd64 / x86-64**. An experimental ARM64 ISO build workflow now exists, but its artifact is not yet boot-verified or supported for installation. Windows and Linux x86-64 hosts can run the amd64 ISO in a compatible VM. Intel Macs may run it in a supported VM. Apple Silicon users should wait for the ARM64 image to pass UEFI/QEMU validation before relying on it; see [the ARM64 build status](docs/arm64-build.md). Kinetix is not a native Windows/macOS installer and cannot replace those systems as an ordinary desktop app. Physical installation is only for compatible PCs and requires a verified installer, backups and careful disk selection.
 
+## Kinetix Desktop Suite
+
+Open **Kinetix Control Centre → All Kinetix tools** or run `kinetix-suite menu`.
+The suite integrates KDE Discover, firmware inspection, Timeshift recovery,
+personal-file backups, GameMode, KDE System Monitor, desktop appearance,
+interactive APT updates, UFW firewall controls, terminal/developer tools,
+network diagnostics, optional rclone cloud setup, optional local Ollama AI,
+and existing Raspberry Pi utilities. Read [the complete suite guide](docs/complete-suite.md)
+before using restore, firewall, cloud-sync or hardware-specific functions.
+The suite uses Debian packages and native KDE tools; cloud and local-AI services
+require separate user configuration.
+
 ## Software bundles
 
 Optional bundles cover productivity, internet, creative work, multimedia, development, electronics/maker projects, science and education, security learning, gaming, accessibility and system maintenance.

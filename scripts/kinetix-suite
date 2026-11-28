@@ -1,0 +1,172 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+APP="Kinetix OS"
+usage() {
+  cat <<'EOF'
+Kinetix OS feature suite
+Usage: kinetix-suite <module>
+
+Modules:
+  menu store drivers recovery backup gaming monitor appearance updates
+  security terminal welcome cloud ai network developer pi power history
+  backup-run <destination>
+EOF
+}
+have() { command -v "$1" >/dev/null 2>&1; }
+say() { if have kdialog && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then kdialog --title "$APP" --msgbox "$1"; else printf '%s\n' "$1"; fi; }
+warn() { if have kdialog && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then kdialog --title "$APP" --sorry "$1"; else printf 'Warning: %s\n' "$1" >&2; fi; }
+confirm() { have kdialog && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] && kdialog --title "$APP" --warningyesno "$1"; }
+terminal() { have konsole || { warn "Konsole is not installed."; return 1; }; konsole -e "$@"; }
+open_settings() { have systemsettings && systemsettings "$@" || warn "KDE System Settings is not installed."; }
+as_root() { if have pkexec; then pkexec "$@"; elif have sudo; then sudo "$@"; else warn "Neither pkexec nor sudo is available."; return 1; fi; }
+
+case "${1:-menu}" in
+  --help|-h|help) usage ;;
+  menu)
+    choice="$(kdialog --title "$APP" --menu "Choose a Kinetix tool" \
+      store "Software Store" drivers "Driver Center" recovery "Recovery Manager" backup "Back up personal files" gaming "Gaming Mode" monitor "System Monitor" appearance "Appearance" updates "Update Manager" security "Security Center" terminal "Terminal" welcome "Welcome / setup" cloud "Cloud sync (rclone)" ai "Local AI assistant" network "Network diagnostics" developer "Developer tools" pi "Raspberry Pi tools" power "Power profiles" history "Configuration history")" || exit 0
+    exec kinetix-suite "$choice"
+    ;;
+  store)
+    if have plasma-discover; then exec plasma-discover; elif have discover; then exec discover; else warn "KDE Discover is unavailable. Install it with: sudo apt install discover"; fi
+    ;;
+  drivers)
+    if have kdialog; then
+      choice="$(kdialog --title "Kinetix Driver Center" --menu "Inspect devices and firmware. Driver installation is never forced." report "Hardware report" firmware "Firmware devices and updates" packages "Open software store" cancel "Cancel")" || exit 0
+      case "$choice" in
+        report) have kinetix-hardware-report && terminal kinetix-hardware-report || warn "Hardware report tool is unavailable." ;;
+        firmware) terminal bash -lc 'fwupdmgr get-devices; echo; fwupdmgr get-updates; echo; read -r -p "Press Enter to close..."' ;;
+        packages) exec kinetix-suite store ;;
+      esac
+    else
+      have kinetix-hardware-report && kinetix-hardware-report
+    fi
+    ;;
+  recovery)
+    choice="$(kdialog --title "Kinetix Recovery" --menu "Timeshift must be configured with a snapshot destination first." list "List existing snapshots" create "Create a system snapshot" restore "Start interactive system restore" backup "Back up personal files" cancel "Cancel")" || exit 0
+    case "$choice" in
+      list) terminal bash -lc 'sudo timeshift --list; echo; read -r -p "Press Enter to close..."' ;;
+      create) confirm "Create a Timeshift system snapshot now? A configured destination is required." || exit 0; as_root timeshift --create --comments "Kinetix manual snapshot" --tags D ;;
+      restore) confirm "System restore can replace system files and may make the computer unbootable. Back up important data first. Continue?" || exit 0; terminal bash -lc 'sudo timeshift --restore; echo; read -r -p "Press Enter to close..."' ;;
+      backup) exec kinetix-suite backup ;;
+    esac
+    ;;
+  backup)
+    have kdialog || { warn "KDialog is required to choose a backup destination."; exit 1; }
+    destination="$(kdialog --getexistingdirectory "$HOME" --title "Choose backup destination")" || exit 0
+    [[ -n "$destination" ]] || exit 0
+    confirm "Copy your personal files from $HOME to $destination? Existing files with the same names may be updated." || exit 0
+    terminal kinetix-suite backup-run "$destination"
+    ;;
+  backup-run)
+    [[ -n "${2:-}" && -d "$2" && -w "$2" ]] || { echo "Destination must be an existing writable directory." >&2; exit 2; }
+    destination_real="$(realpath -m -- "$2")"
+    home_real="$(realpath -m -- "$HOME")"
+    if [[ "$destination_real" == "$home_real" || "$destination_real" == "$home_real/"* ]]; then
+      echo "Choose a backup destination outside your home directory to prevent recursive backups." >&2
+      exit 2
+    fi
+    target="$destination_real/Kinetix-Backup-$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$target"
+    rsync -a --human-readable --info=progress2 --exclude='.cache/' --exclude='.local/share/Trash/' "$HOME/" "$target/"
+    printf '\nBackup completed: %s\n' "$target"
+    read -r -p "Press Enter to close..."
+    ;;
+  gaming)
+    choice="$(kdialog --title "Kinetix Gaming Mode" --menu "GameMode support depends on the game and hardware." launch "Launch Steam" test "Test GameMode" guide "Show Steam launch-option instructions" cancel "Cancel")" || exit 0
+    case "$choice" in
+      launch) if have steam; then exec steam; else warn "Steam is not installed. Open Software Store to install it."; fi ;;
+      test) terminal bash -lc 'gamemoded -t; echo; read -r -p "Press Enter to close..."' ;;
+      guide) say "For an individual Steam game, open Properties → General → Launch Options and enter: gamemoderun %command%\n\nInstall the gaming bundle if GameMode or Steam is missing." ;;
+    esac
+    ;;
+  monitor)
+    if have plasma-systemmonitor; then exec plasma-systemmonitor; elif have ksysguard; then exec ksysguard; elif have htop; then exec konsole -e htop; else warn "Install plasma-systemmonitor or htop."; fi
+    ;;
+  appearance) open_settings kcm_lookandfeel ;;
+  updates)
+    confirm "Open a terminal to refresh Debian package lists and install available updates?" || exit 0
+    terminal bash -lc 'sudo apt-get update && sudo apt-get full-upgrade; echo; read -r -p "Press Enter to close..."'
+    ;;
+  security)
+    if ! have ufw; then warn "UFW is not installed. Install it from Software Store."; exit 1; fi
+    choice="$(kdialog --title "Kinetix Security Center" --menu "Firewall status and controls. Enabling a firewall can affect incoming connections such as SSH." status "Show firewall status" enable "Enable firewall (deny incoming, allow outgoing)" disable "Disable firewall" cancel "Cancel")" || exit 0
+    case "$choice" in
+      status) terminal bash -lc 'sudo ufw status verbose; echo; read -r -p "Press Enter to close..."' ;;
+      enable) confirm "Enable UFW with deny-incoming and allow-outgoing defaults? Check SSH and other services first." || exit 0; as_root ufw default deny incoming && as_root ufw default allow outgoing && as_root ufw --force enable ;;
+      disable) confirm "Disable the firewall? This reduces network protection." || exit 0; as_root ufw disable ;;
+    esac
+    ;;
+  terminal) exec konsole ;;
+  welcome)
+    choice="$(kdialog --title "Welcome to Kinetix OS" --menu "Quick setup checklist" network "Configure network" updates "Install updates" appearance "Personalize desktop" security "Review firewall" hardware "View hardware report" done "Finish")" || exit 0
+    case "$choice" in network) exec kinetix-suite network ;; updates) exec kinetix-suite updates ;; appearance) exec kinetix-suite appearance ;; security) exec kinetix-suite security ;; hardware) exec kinetix-suite drivers ;; done) say "Welcome to Kinetix OS! You can reopen these tools from Kinetix Control Centre." ;; esac
+    ;;
+  cloud)
+    if ! have rclone; then warn "rclone is not installed. Install it from Software Store to connect a cloud provider."; exit 1; fi
+    choice="$(kdialog --title "Kinetix Cloud" --menu "Cloud transfers are opt-in. Configure a provider before syncing." config "Configure cloud provider" list "List configured remotes" help "Show safe usage instructions" cancel "Cancel")" || exit 0
+    case "$choice" in
+      config) terminal rclone config ;;
+      list) terminal rclone listremotes ;;
+      copy|sync)
+        source="$(kdialog --inputbox "Enter the source path (local path or configured remote:path)." "$HOME")" || exit 0
+        destination="$(kdialog --inputbox "Enter the destination path (local path or configured remote:path)." "")" || exit 0
+        [[ -n "$source" && -n "$destination" ]] || exit 0
+        if [[ "$choice" == "copy" ]]; then
+          confirm "Copy files from $source to $destination? Existing destination files may be overwritten, but unrelated files are not deleted." || exit 0
+          terminal rclone copy "$source" "$destination" --progress
+        else
+          confirm "Run a dry-run of sync from $source to $destination? Sync may delete destination files." || exit 0
+          terminal rclone sync --dry-run "$source" "$destination" --progress
+          confirm "Review the dry-run output. Proceed with the real sync? Files at the destination that are not in the source may be deleted." || exit 0
+          terminal rclone sync "$source" "$destination" --progress
+        fi
+        ;;
+      help) say "Configure a provider first. Copy transfers files without deleting unrelated destination files. Sync first performs a dry-run and then requires a second confirmation because it can delete destination files. Kinetix never starts transfers automatically." ;;
+    esac
+    ;;
+  ai)
+    if have ollama; then
+      choice="$(kdialog --title "Kinetix Local AI" --menu "Ollama is installed. Models are downloaded only when you request them." run "Start a local chat" models "List downloaded models" start "Start Ollama service" cancel "Cancel")" || exit 0
+      case "$choice" in
+        run)
+          model="$(kdialog --inputbox "Enter an already downloaded model name" "llama3.2")" || exit 0
+          [[ -n "$model" ]] || exit 0
+          exec konsole -e ollama run "$model"
+          ;;
+        models) terminal ollama list ;;
+        start) as_root systemctl enable --now ollama ;;
+      esac
+    else
+      say "Kinetix Local AI is an optional integration. Install Ollama separately, choose a model that fits your RAM and disk space, then reopen this tool. No data is sent to a cloud AI service by this placeholder."
+    fi
+    ;;
+  network)
+    choice="$(kdialog --title "Kinetix Network Diagnostics" --menu "Network tools" connections "Open NetworkManager connections" report "Show network status and routes" wifi "List nearby Wi-Fi networks" cancel "Cancel")" || exit 0
+    case "$choice" in
+      connections) if have nm-connection-editor; then exec nm-connection-editor; else open_settings kcm_networkmanagement; fi ;;
+      report) terminal bash -lc 'nmcli general status; echo; nmcli device status; echo; ip route; echo; getent hosts deb.debian.org || true; echo; read -r -p "Press Enter to close..."' ;;
+      wifi) terminal nmcli device wifi list ;;
+    esac
+    ;;
+  developer)
+    terminal bash -lc 'echo "Kinetix Developer Environment"; echo; git --version 2>/dev/null || true; python3 --version 2>/dev/null || true; rustc --version 2>/dev/null || true; cargo --version 2>/dev/null || true; echo; echo "Editors: Kate / KWrite"; echo "Install more tools with APT or Kinetix software bundles."; exec bash'
+    ;;
+  pi)
+    choice="$(kdialog --title "Kinetix Raspberry Pi Tools" --menu "Board-specific features require compatible hardware." report "Hardware report" interfaces "Configure supported boot interfaces" imager "Open Raspberry Pi Imager" bundle "Install Raspberry Pi development bundle" cancel "Cancel")" || exit 0
+    case "$choice" in report) exec kinetix-hardware-report ;; interfaces) exec kinetix-pi-config ;; imager) exec kinetix-imager ;; bundle) terminal bash -lc 'sudo kinetix-bundle raspberry-pi; echo; read -r -p "Press Enter to close..."' ;; esac
+    ;;
+  power)
+    if ! have powerprofilesctl; then warn "power-profiles-daemon is not installed."; exit 1; fi
+    current="$(powerprofilesctl get 2>/dev/null || echo unknown)"
+    choice="$(kdialog --title "Kinetix Power Profiles" --menu "Current profile: $current" power-saver "Power saver" balanced "Balanced" performance "Performance (if supported)" cancel "Cancel")" || exit 0
+    case "$choice" in power-saver|balanced|performance) powerprofilesctl set "$choice" || warn "This profile is not supported by this device." ;; esac
+    ;;
+  history)
+    if ! have etckeeper; then warn "etckeeper is not installed."; exit 1; fi
+    choice="$(kdialog --title "Kinetix Configuration History" --menu "etckeeper tracks supported changes under /etc, not the whole OS." status "Show configuration changes" history "View recent history" diff "Compare with last commit" cancel "Cancel")" || exit 0
+    case "$choice" in status) terminal bash -lc 'sudo etckeeper vcs status --short; read -r -p "Press Enter to close..."' ;; history) terminal bash -lc 'sudo etckeeper vcs log -n 20 --oneline; read -r -p "Press Enter to close..."' ;; diff) terminal bash -lc 'sudo etckeeper vcs diff; read -r -p "Press Enter to close..."' ;; esac
+    ;;
+  *) usage; exit 2 ;;
+esac
