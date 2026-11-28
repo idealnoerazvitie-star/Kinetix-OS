@@ -1,23 +1,59 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-command -v kdialog >/dev/null || { echo "KDialog is required." >&2; exit 1; }
+command -v kdialog >/dev/null || { echo "KDialog is required (install kdialog)." >&2; exit 1; }
 ADMIN=/usr/local/lib/kinetix/kinetix-admin
-run_admin(){ command -v pkexec >/dev/null && pkexec "$ADMIN" "$@" || { kdialog --error "PolicyKit (pkexec) is unavailable."; return 1; }; }
+run_admin() {
+  if command -v pkexec >/dev/null 2>&1; then
+    pkexec "$ADMIN" "$@"
+  else
+    kdialog --error "PolicyKit (pkexec) is unavailable. Install policykit-1."
+    return 1
+  fi
+}
 while true; do
-choice="$(kdialog --title "Kinetix Control Centre" --menu "Manage your Debian-based Kinetix system" system "System updates and package repair" hostname "Change device hostname" timezone "Set time zone" ssh "Enable or disable SSH remote access" network "Wi-Fi and network connections" bluetooth "Bluetooth devices" audio "Audio settings" display "Display and graphics settings" peripherals "GPIO, I2C, SPI and camera diagnostics" software "Install optional software bundles" imager "Prepare a Raspberry Pi SD card / USB drive" settings "Open KDE System Settings" quit "Close")" || exit 0
-case "$choice" in
-system) action="$(kdialog --menu "Choose operation" update "Install updates" repair "Repair packages" cancel "Cancel")" || continue; case "$action" in update) run_admin system-update;; repair) run_admin repair-packages;; esac ;;
-hostname) value="$(kdialog --inputbox "New hostname" "$(hostname)")" || continue; run_admin set-hostname "$value" ;;
-timezone) value="$(kdialog --inputbox "IANA time zone, e.g. Asia/Dubai" "$(timedatectl show -p Timezone --value)")" || continue; run_admin set-timezone "$value" ;;
-ssh) action="$(kdialog --menu "SSH remote access" enable "Enable SSH" disable "Disable SSH" cancel "Cancel")" || continue; [[ "$action" == cancel ]] || run_admin "${action}-ssh" ;;
-network) nm-connection-editor ;;
-bluetooth) blueman-manager ;;
-audio) pavucontrol ;;
-display) systemsettings kcm_kscreen ;;
-peripherals) konsole -e kinetix-hardware-report ;;
-software) bundle="$(kdialog --inputbox "Bundle name (see kinetix-bundle --list)" raspberry-pi)" || continue; konsole -e sudo kinetix-bundle "$bundle" ;;
-imager) kinetix-imager ;;
-settings) systemsettings ;;
-quit) exit 0 ;;
-esac
+  choice="$(kdialog --title "Kinetix Control Centre" --menu "Manage your Debian-based Kinetix system" \
+    system "System updates and package repair" \
+    hostname "Change device hostname" \
+    timezone "Set time zone" \
+    ssh "Enable or disable SSH remote access" \
+    network "Wi-Fi and network connections" \
+    bluetooth "Bluetooth devices" \
+    audio "Audio settings" \
+    display "Display and graphics settings" \
+    peripherals "GPIO, I2C, SPI and camera diagnostics" \
+    software "Install optional software bundles" \
+    imager "Prepare a Raspberry Pi SD card / USB drive" \
+    settings "Open KDE System Settings" \
+    quit "Close")" || exit 0
+  case "$choice" in
+    system)
+      action="$(kdialog --title "System maintenance" --menu "Choose an operation" update "Install system updates" repair "Repair interrupted package installation" cancel "Cancel")" || continue
+      case "$action" in update) run_admin system-update || kdialog --sorry "System update failed. Check the terminal or package logs.";; repair) run_admin repair-packages || kdialog --sorry "Package repair failed.";; esac
+      ;;
+    hostname)
+      current="$(hostnamectl --static 2>/dev/null || hostname)"
+      value="$(kdialog --title "Device hostname" --inputbox "Enter a hostname (letters, numbers and hyphens)." "$current")" || continue
+      run_admin set-hostname "$value" && kdialog --msgbox "Hostname changed to $value." || kdialog --sorry "Could not change hostname."
+      ;;
+    timezone)
+      zone="$(kdialog --title "Time zone" --inputbox "Enter an IANA time zone, for example Asia/Dubai." "$(timedatectl show -p Timezone --value 2>/dev/null || echo Etc/UTC)")" || continue
+      run_admin set-timezone "$zone" && kdialog --msgbox "Time zone changed to $zone." || kdialog --sorry "Unknown time zone or permission denied."
+      ;;
+    ssh)
+      ssh_choice="$(kdialog --title "SSH remote access" --menu "SSH lets you administer this computer remotely. Enable it only on trusted networks." enable "Install and enable SSH server" disable "Disable SSH server" cancel "Cancel")" || continue
+      case "$ssh_choice" in enable) run_admin enable-ssh && kdialog --msgbox "SSH server is enabled." || kdialog --sorry "Could not enable SSH.";; disable) run_admin disable-ssh && kdialog --msgbox "SSH server is disabled." || kdialog --sorry "Could not disable SSH.";; esac
+      ;;
+    network) command -v nm-connection-editor >/dev/null && nm-connection-editor || kdialog --msgbox "Open System Settings → Network to manage Wi-Fi and wired connections." ;;
+    bluetooth) command -v blueman-manager >/dev/null && blueman-manager || command -v bluetoothctl >/dev/null && konsole -e bluetoothctl || kdialog --sorry "Bluetooth tools are not installed." ;;
+    audio) command -v pavucontrol >/dev/null && pavucontrol || systemsettings kcm_pulseaudio ;;
+    display) systemsettings kcm_kscreen ;;
+    peripherals) command -v kinetix-hardware-report >/dev/null && konsole -e kinetix-hardware-report || kdialog --sorry "Hardware diagnostic utility is not installed." ;;
+    software)
+      bundle="$(kdialog --title "Software bundles" --inputbox "Enter a bundle name. Use kinetix-bundle --list to see all bundles." "raspberry-pi")" || continue
+      konsole -e bash -lc "sudo kinetix-bundle '$bundle'; read -r -p 'Press Enter to close...'"
+      ;;
+    imager) command -v kinetix-imager >/dev/null && kinetix-imager || xdg-open https://www.raspberrypi.com/software/ ;;
+    settings) systemsettings ;;
+    quit) exit 0 ;;
+  esac
 done

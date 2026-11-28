@@ -99,8 +99,10 @@ jobs:
           cmp scripts/kinetix-admin config/includes.chroot/usr/local/lib/kinetix/kinetix-admin
           bash -n scripts/kinetix-control-centre
           bash -n config/includes.chroot/usr/local/bin/kinetix-control-centre
+          cmp scripts/kinetix-control-centre config/includes.chroot/usr/local/bin/kinetix-control-centre
           bash -n scripts/kinetix-imager
           bash -n config/includes.chroot/usr/local/bin/kinetix-imager
+          cmp scripts/kinetix-imager config/includes.chroot/usr/local/bin/kinetix-imager
           bash -n scripts/install-bundle.sh
           bash -n config/includes.chroot/usr/local/bin/kinetix-bundle
           bash -n config/includes.chroot/usr/local/bin/kinetix-firstboot.sh
