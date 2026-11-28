@@ -46,6 +46,23 @@ sudo kinetix-bundle gaming
 
 The installer supports Debian packages and Flatpak applications. Flathub is added only when a user explicitly installs a bundle that contains Flatpak apps.
 
+## Raspberry Pi and embedded hardware
+
+Kinetix includes an optional Debian-based Raspberry Pi development bundle for GPIO Zero, libgpiod, I2C, SPI, camera and Video4Linux tooling:
+
+```sh
+sudo kinetix-bundle raspberry-pi
+sudo kinetix-hardware-report
+```
+
+Open **Kinetix Control Centre** from the application menu for system updates, package repair, hostname/time-zone settings, SSH, network, Bluetooth, audio, display and hardware diagnostics. The first-login welcome wizard can open Control Centre for initial setup. SSH is never enabled automatically.
+
+On supported Raspberry Pi hardware, **Kinetix Control Centre → Enable Raspberry Pi hardware interfaces** (or `kinetix-pi-config`) can configure I2C, SPI, UART, 1-Wire, camera auto-detection and onboard audio. It backs up the boot configuration before editing and requires a reboot.
+
+**Kinetix Imager** launches the upstream Raspberry Pi Imager if installed, or opens its official download page. Raspberry Pi Imager is available for Windows, macOS and Linux and can write/verify media and preconfigure supported OS images. See the [official Imager documentation](https://www.raspberrypi.com/documentation/computers/imager.html).
+
+**Hardware support warning:** these tools do not by themselves make the current ISO bootable on every Raspberry Pi. Board-specific firmware, bootloader, kernel, device trees, overlays, camera tuning and model-specific testing are still required. The ARM64 image remains experimental until it passes boot tests on actual Raspberry Pi models. Kinetix remains Debian Trixie-based and does not add Raspberry Pi OS package repositories.
+
 ## Games
 
 The gaming bundle includes Steam, Lutris, RetroArch, DOSBox, ScummVM, OpenTTD, SuperTuxKart, 0 A.D., Warzone 2100, Xonotic and other open-source games. Heroic Games Launcher, Bottles and additional emulators are available through Flathub.
