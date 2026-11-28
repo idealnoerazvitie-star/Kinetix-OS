@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+if command -v rpi-imager >/dev/null 2>&1; then
+  exec rpi-imager
+fi
+if command -v flatpak >/dev/null 2>&1 && flatpak info org.raspberrypi.rpi-imager >/dev/null 2>&1; then
+  exec flatpak run org.raspberrypi.rpi-imager
+fi
+if command -v kdialog >/dev/null 2>&1; then
+  kdialog --title "Kinetix Imager" --yesno "Raspberry Pi Imager is not installed. Open the official download page? It supports Windows, macOS and Linux and can configure hostname, user, locale, Wi-Fi and SSH before first boot."
+  answer=$?
+  [[ "$answer" -eq 0 ]] || exit 0
+fi
+exec xdg-open https://www.raspberrypi.com/software/

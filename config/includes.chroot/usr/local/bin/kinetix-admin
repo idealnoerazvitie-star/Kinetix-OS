@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+[[ "$(id -u)" -eq 0 ]] || { echo "This helper must run as root via pkexec." >&2; exit 1; }
+action="${1:-}"; value="${2:-}"
+case "$action" in
+set-hostname) [[ "$value" =~ ^[a-zA-Z0-9][a-zA-Z0-9-]{0,61}[a-zA-Z0-9]$ || "$value" =~ ^[a-zA-Z0-9]$ ]] || exit 2; hostnamectl set-hostname "$value" ;;
+set-timezone) [[ -r /usr/share/zoneinfo/"$value" && "$value" != *..* ]] || exit 2; timedatectl set-timezone "$value" ;;
+enable-ssh) apt-get update; DEBIAN_FRONTEND=noninteractive apt-get install -y openssh-server; systemctl enable --now ssh ;;
+disable-ssh) systemctl disable --now ssh || true ;;
+system-update) export DEBIAN_FRONTEND=noninteractive; apt-get update; apt-get full-upgrade -y ;;
+repair-packages) export DEBIAN_FRONTEND=noninteractive; dpkg --configure -a; apt-get --fix-broken install -y; apt-get update ;;
+*) exit 2 ;;
+esac

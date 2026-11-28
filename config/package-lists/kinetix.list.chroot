@@ -47,6 +47,9 @@ khelpcenter
 kdegraphics-thumbnailers
 kdenetwork-filesharing
 pavucontrol
+polkitd
+pkexec
+polkit-kde-agent-1
 
 # Network, Bluetooth, PipeWire audio, printing and firmware
 network-manager
@@ -54,6 +57,8 @@ network-manager-gnome
 wpasupplicant
 bluez
 blueman
+avahi-daemon
+avahi-utils
 pipewire
 pipewire-audio
 wireplumber
@@ -85,6 +90,15 @@ packagekit-tools
 # Raspberry Pi / maker / education inspired tools
 thonny
 python3-gpiozero
+gpiod
+python3-libgpiod
+libgpiod-dev
+i2c-tools
+python3-smbus
+python3-spidev
+v4l-utils
+libcamera-tools
+python3-libcamera
 arduino
 
 # Administration, accessibility, backup, development and daily utilities
@@ -109,6 +123,8 @@ p7zip-full
 unzip
 rsync
 synaptic
+pciutils
+usbutils
 
 # Live desktop essentials
 xserver-xorg

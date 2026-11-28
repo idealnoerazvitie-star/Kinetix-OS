@@ -2,52 +2,42 @@
 
 ## Product direction
 
-Kinetix OS is a Debian Trixie-based amd64 desktop distribution using KDE Plasma. The project prioritizes familiar upstream Linux software, maintainable packages and native desktop behavior over a custom browser simulation.
+Kinetix OS is a Debian Trixie-based distribution. The primary desktop target is amd64 with KDE Plasma. ARM64 and Raspberry Pi support remain explicit hardware targets and are not advertised as certified until they pass model-specific boot and peripheral tests.
 
 ## Implemented
 
-### Desktop and appearance
-- KDE Plasma, SDDM, Breeze widgets and window styling.
-- Papirus icon theme for recognizable application icons.
-- GTK defaults aligned with Breeze and Papirus.
-- Native Change Wallpaper launcher that opens a KDE file picker and applies the selected image through Plasma.
-- KDE Discover, Dolphin, Konsole, System Settings and KDE Connect.
+### Desktop
+- KDE Plasma, SDDM, Breeze styling and Papirus icons.
+- Dolphin, Konsole, KDE Discover, System Settings and KDE Connect.
+- Native wallpaper picker and first-login desktop setup.
 
-### Software installation
-- kinetix-bundle --list lists optional software groups.
-- kinetix-bundle --dry-run <bundle> previews installation.
-- sudo kinetix-bundle <bundle> installs Debian packages and/or Flatpak applications.
-- Flathub is configured only when a user explicitly installs a bundle containing Flatpak apps.
+### Software and hardware
+- Optional software bundles, including Raspberry Pi/embedded GPIO, I2C, SPI, camera and Video4Linux tools.
+- Read-only hardware report with device-tree, GPIO, I2C, SPI, camera, network, audio and graphics inventory.
+- Kinetix Control Centre for updates, package repair, hostname, timezone, SSH, network, Bluetooth, audio, display, diagnostics and software bundles.
+- First-login welcome prompt with opt-in setup; SSH remains disabled unless the user enables it.
+- Kinetix Imager launcher integrates the upstream Raspberry Pi Imager if installed, otherwise links to the official cross-platform download.
 
-### Application and game categories
-Productivity, internet, creative work, multimedia, developer tools, maker/electronics, science/education, security learning, gaming, accessibility and system maintenance. The gaming profile includes Steam, Lutris, RetroArch, DOSBox, ScummVM and open-source games, with Heroic, Bottles and emulators available from Flathub. Commercial games such as GTA require a valid user-owned copy and are not bundled.
+## Remaining Raspberry Pi parity milestones
 
-## Remaining milestones
+- Device-specific Raspberry Pi 4/5 ARM64 images with correct firmware, bootloader, kernel, device trees and overlays.
+- Real hardware boot tests, GPIO/I2C/SPI/camera tests, Wi-Fi, Bluetooth, audio, hardware video decode and graphics acceleration.
+- Camera tuning files and model-specific overlays.
+- Optional serial console, one-wire, USB gadget mode and boot-order configuration where supported.
+- Headless provisioning and image customisation manifest for Kinetix images.
+- Decide separately whether legacy 32-bit ARM support is feasible.
+- Investigate Raspberry Pi Connect alternatives without compromising security or Debian package provenance.
 
-### First-boot setup
-- Guided locale, keyboard, timezone and hardware setup.
-- Optional desktop profile selection.
-- Clear update and driver guidance.
+## Remaining desktop milestones
 
-### Graphical software experience
-- Add a graphical Kinetix bundle selector that calls the validated installer.
-- Show package source, license, size and maintainer information.
-- Preserve KDE Discover as the normal APT/Flatpak software center.
+- Guided account creation for installed images and a safer installer/first-boot handoff.
+- Graphical software bundle selector with package source, licence and size.
+- Backup/restore integration, accessibility review, power profiles and printer/scanner setup.
+- UEFI/QEMU ARM64 validation for Apple Silicon virtual machines.
+- Signed release checksums and documented hardware compatibility.
 
-### Multi-architecture and virtual machines
-- Experimental ARM64 ISO build workflow on a native ARM64 runner.
-- Add UEFI/QEMU ARM64 boot validation before calling the image usable on Apple Silicon VMs.
-- Add device-specific Raspberry Pi images only with model-specific firmware, device trees and boot tests.
-- Produce preinstalled VirtualBox/VMware/UTM disk images only after the installer and first-boot flow are validated.
+## Validation
 
-### Release quality
-- Test on physical Intel, AMD and NVIDIA hardware.
-- Verify installer partitioning, Wi-Fi, Bluetooth, audio, suspend/resume and GPU acceleration.
-- Add signed release checksums and release notes.
-- Document supported hardware and known game compatibility.
+GitHub Actions check Debian package availability and dependencies, validate live-build configuration, test shell syntax and mirrored scripts, run regression tests, build the hybrid ISO and attempt a QEMU boot smoke test.
 
-## Automated validation
-
-GitHub Actions verify Debian package availability and dependency resolution, validate Debian Live configuration, check shell syntax and regression tests, build the hybrid ISO and attempt a BIOS-mode QEMU boot smoke test.
-
-QEMU testing does not certify real hardware, installer partitioning, Wi-Fi, graphics acceleration, game compatibility or long-term operation. The SHA-256 checksum detects accidental corruption but is not a cryptographic publisher signature. See hardware-testing.md before installing on a physical computer.
+QEMU does not certify real hardware, installer partitioning, Wi-Fi, graphics acceleration, camera operation or long-term stability. See hardware-testing.md before physical installation.

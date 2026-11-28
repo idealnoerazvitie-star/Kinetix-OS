@@ -22,6 +22,9 @@ bundles:
   maker:
     description: "Electronics, microcontrollers, CAD and 3D printing"
     packages: [thonny, python3-gpiozero, arduino, kicad, fritzing, openscad, freecad, gparted]
+  raspberry-pi:
+    description: "Raspberry Pi and embedded-board GPIO, I2C, SPI and camera development tools (hardware support depends on the board and kernel)"
+    packages: [python3-gpiozero, gpiod, python3-libgpiod, libgpiod-dev, i2c-tools, python3-smbus, python3-spidev, v4l-utils, libcamera-tools, python3-libcamera]
   science-education:
     description: "Astronomy, mathematics, learning and research"
     packages: [stellarium, kstars, gcompris-qt, octave, geogebra]
