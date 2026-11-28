@@ -13,6 +13,8 @@ run_admin() {
 while true; do
   choice="$(kdialog --title "Kinetix Control Centre" --menu "Manage your Debian-based Kinetix system" \
     system "System updates and package repair" \
+    power "Power profiles (performance / balanced / saver)" \
+    history "System configuration history and diffs" \
     hostname "Change device hostname" \
     timezone "Set time zone" \
     ssh "Enable or disable SSH remote access" \
@@ -27,6 +29,12 @@ while true; do
     settings "Open KDE System Settings" \
     quit "Close")" || exit 0
   case "$choice" in
+    power)
+      command -v kinetix-power-profile >/dev/null && kinetix-power-profile menu || kdialog --sorry "Power profiles are unavailable on this hardware."
+      ;;
+    history)
+      command -v kinetix-config-history >/dev/null && kinetix-config-history menu || kdialog --sorry "Configuration history tools are not installed."
+      ;;
     system)
       action="$(kdialog --title "System maintenance" --menu "Choose an operation" update "Install system updates" repair "Repair interrupted package installation" cancel "Cancel")" || continue
       case "$action" in update) run_admin system-update || kdialog --sorry "System update failed. Check the terminal or package logs.";; repair) run_admin repair-packages || kdialog --sorry "Package repair failed.";; esac

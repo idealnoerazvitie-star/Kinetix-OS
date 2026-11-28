@@ -124,6 +124,9 @@ p7zip-full
 unzip
 rsync
 synaptic
+etckeeper
+apt-listchanges
+power-profiles-daemon
 pciutils
 usbutils
 
