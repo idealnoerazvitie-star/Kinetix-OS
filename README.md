@@ -94,6 +94,6 @@ GitHub Actions validates package availability, dependencies, shell scripts and D
 
 ## Hardware and release status
 
-Kinetix is an early project, not yet a fully qualified replacement for Linux Mint or Zorin OS. It currently targets x86-64 only. Physical hardware, installer partitioning, Wi-Fi, Bluetooth, audio, graphics acceleration, suspend/resume and game compatibility still require manual testing. SHA-256 checksums detect accidental corruption but are not publisher signatures.
+Kinetix is an early project, not yet a fully qualified replacement for Linux Mint or Zorin OS. The primary release target is amd64; ARM64 is experimental and Raspberry Pi hardware is not yet certified. Physical hardware, installer partitioning, Wi-Fi, Bluetooth, audio, graphics acceleration, suspend/resume and game compatibility still require manual testing. SHA-256 checksums detect accidental corruption but are not publisher signatures.
 
 See docs/app-bundles.md for bundle details, docs/roadmap.md for planned work and docs/hardware-testing.md for the physical-device test plan.
