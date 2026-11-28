@@ -28,7 +28,6 @@ jobs:
     container: debian:trixie
     steps:
       - uses: actions/checkout@v7
-
       - name: Enable contrib and non-free repositories
         run: |
           set -eu
@@ -41,32 +40,25 @@ jobs:
           dpkg --add-architecture i386
           apt-get update
           apt-get install -y --no-install-recommends python3-yaml
-
       - name: Collect package names
         run: |
           set -eu
           grep -hv '^[[:space:]]*#' config/package-lists/*.chroot | grep -v '^[[:space:]]*$' > /tmp/packages.txt
-          grep -E '^[[:space:]]*-[[:space:]]+[A-Za-z0-9]' config/app-bundles.yaml \
-            | sed -E 's/^[[:space:]]*-[[:space:]]*//' >> /tmp/packages.txt
+          grep -E '^[[:space:]]*-[[:space:]]+[A-Za-z0-9]' config/app-bundles.yaml | sed -E 's/^[[:space:]]*-[[:space:]]*//' >> /tmp/packages.txt
           LC_ALL=C sort -u -o /tmp/packages.txt /tmp/packages.txt
           echo "Checking $(wc -l < /tmp/packages.txt) package names."
-
       - name: Verify package availability
         run: |
           set -eu
           apt-cache pkgnames | LC_ALL=C sort -u > /tmp/available-packages.txt
           LC_ALL=C comm -23 /tmp/packages.txt /tmp/available-packages.txt > /tmp/missing-packages.txt
           if [ -s /tmp/missing-packages.txt ]; then
-            while IFS= read -r package; do
-              echo "::error::Package not found in Debian trixie: $package"
-            done < /tmp/missing-packages.txt
+            while IFS= read -r package; do echo "::error::Package not found in Debian trixie: $package"; done < /tmp/missing-packages.txt
             exit 1
           fi
           echo "All package names are available in Debian trixie."
-
       - name: Simulate base and optional bundle installations
         run: bash tests/test-package-dependencies.sh
-
       - name: Test optional app bundle installer
         run: |
           set -eu
@@ -91,21 +83,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Check shell syntax and mirrored first-login scripts
+      - name: Check shell syntax and mirrored scripts
         run: |
           set -eu
           sh -n auto/config
           sh -n scripts/build-iso.sh
           bash -n scripts/kinetix-firstboot.sh
+          bash -n config/includes.chroot/usr/local/bin/kinetix-firstboot.sh
+          cmp scripts/kinetix-firstboot.sh config/includes.chroot/usr/local/bin/kinetix-firstboot.sh
           bash -n scripts/hardware-report.sh
           bash -n config/includes.chroot/usr/local/bin/kinetix-hardware-report
           cmp scripts/hardware-report.sh config/includes.chroot/usr/local/bin/kinetix-hardware-report
+          bash -n scripts/kinetix-admin
+          bash -n config/includes.chroot/usr/local/lib/kinetix/kinetix-admin
+          cmp scripts/kinetix-admin config/includes.chroot/usr/local/lib/kinetix/kinetix-admin
+          bash -n scripts/kinetix-control-centre
+          bash -n config/includes.chroot/usr/local/bin/kinetix-control-centre
+          bash -n scripts/kinetix-imager
+          bash -n config/includes.chroot/usr/local/bin/kinetix-imager
           bash -n scripts/install-bundle.sh
           bash -n config/includes.chroot/usr/local/bin/kinetix-bundle
           bash -n config/includes.chroot/usr/local/bin/kinetix-firstboot.sh
-          cmp scripts/kinetix-firstboot.sh config/includes.chroot/usr/local/bin/kinetix-firstboot.sh
           cmp scripts/install-bundle.sh config/includes.chroot/usr/local/bin/kinetix-bundle
           bash tests/test-firstboot.sh
-          bash -n tests/test-package-dependencies.sh
-          bash tests/test-iso-scripts.sh
+          bash tests/test-package-dependencies.sh
+          bash -n tests/test-iso-scripts.sh
           git diff --check

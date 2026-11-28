@@ -1,6 +1,6 @@
 # Kinetix OS software bundles
 
-Kinetix uses KDE Plasma, Papirus application icons and Breeze desktop styling. Optional software is grouped into bundles so users install only what they need.
+Kinetix is based on Debian Trixie and uses KDE Plasma. Optional software is grouped into bundles so users install only what they need.
 
 ## Install a bundle
 
@@ -13,53 +13,43 @@ sudo kinetix-bundle gaming
 sudo kinetix-bundle raspberry-pi
 ```
 
-The installer validates Debian package names and Flatpak IDs. Debian packages come from configured Debian repositories. Flathub is added only when the user explicitly installs a bundle containing Flatpak apps.
-
-## Bundles
-
-| Category | Examples |
-|---|---|
-| Productivity | LibreOffice, Thunderbird, Okular, KeePassXC, Syncthing, Nextcloud Desktop, Obsidian, Zotero |
-| Internet | Firefox ESR, Chromium, qBittorrent, Remmina, Telegram, Signal, Discord |
-| Creative | GIMP, Inkscape, Krita, Blender, Darktable, FreeCAD, Kdenlive, OBS |
-| Multimedia | VLC, MPV, Audacity, HandBrake, Ardour, LMMS, Spotify |
-| Developer | Git, GCC, CMake, Clang, Python, Node.js, Rust, Go, Java, Docker, Podman, VS Code |
-| Maker | Arduino, Thonny, KiCad, Fritzing, OpenSCAD, FreeCAD |
-| Raspberry Pi & embedded | GPIO Zero, libgpiod, I2C tools, Python SMBus, SPI bindings, libcamera and Video4Linux tools |
-| Science & education | Stellarium, KStars, GCompris, Anki, Octave, GeoGebra |
-| Security learning | Nmap, Wireshark, tcpdump, Aircrack-ng, John, Hashcat, TestDisk, Lynis |
-| Gaming | Steam, Lutris, RetroArch, DOSBox, ScummVM, OpenTTD, SuperTuxKart, 0 A.D., Xonotic, Heroic, Bottles |
-| Accessibility | Orca, Onboard, speech-dispatcher, eSpeak NG, KMagnifier |
-| System | Timeshift, BleachBit, GParted, Synaptic, CPU-X, Hardinfo, Flatseal |
-
 ## Raspberry Pi and embedded boards
 
-The optional `raspberry-pi` bundle installs Debian-packaged user-space tools for GPIO character devices, I2C, SPI, camera access and Video4Linux. It is also useful for compatible embedded Linux boards.
+The optional `raspberry-pi` bundle provides Debian-packaged user-space GPIO, I2C, SPI, camera and Video4Linux development tools. It does not install Raspberry Pi OS repositories or replace Debian's package base.
 
-After installation, inspect the detected hardware with:
+Run `sudo kinetix-hardware-report` for a read-only report of board identity, device-tree compatibility, GPIO/I2C/SPI device nodes, camera and video devices, networking, audio, graphics and firmware. Missing utilities are reported as missing, not interpreted as proof that hardware is unsupported.
 
-```sh
-sudo kinetix-hardware-report
-```
+**Important:** board-specific boot firmware, kernel support, device trees, overlays, camera tuning files and permissions must match the exact model and peripherals. Kinetix ARM64 remains experimental until each board has passed boot and peripheral tests. This bundle alone does not certify Raspberry Pi 4 or 5 support.
 
-The report is read-only. It lists the device-tree model/compatibility identifiers when available and checks for GPIO, I2C, SPI, camera and video device nodes. It also runs optional inventory tools when installed.
+## Kinetix Control Centre
 
-**Important:** installing these packages does not make every Raspberry Pi model bootable. Board-specific boot firmware, kernel support, device trees, camera tuning files, overlays and permissions must match the exact model and attached hardware. The current ARM64 ISO is still experimental; this bundle is not a claim of Raspberry Pi boot certification. Raspberry Pi OS-specific utilities such as `raspi-config`, Raspberry Pi Imager customisation, and Pi Connect are not yet integrated as native Kinetix features.
+Open **Kinetix Control Centre** from the application menu. It provides:
+- Debian system updates and package repair.
+- Hostname and time-zone configuration.
+- SSH server enable/disable with an authentication prompt.
+- Network, Bluetooth, audio and display settings.
+- Hardware diagnostics, optional software bundles and Raspberry Pi Imager access.
 
-## PC games, GTA and classic action games
+Administrative operations use a narrowly scoped root helper through PolicyKit. SSH is opt-in and is not enabled by default.
 
-The gaming bundle installs launchers, emulators and open-source games. Steam, Lutris, Heroic and Bottles help install games from stores and manage Windows titles through Proton/Wine.
+## First-boot wizard
 
-Kinetix does not include pirated game files, copyrighted GTA data, cracked executables or game assets. For GTA III, Vice City, San Andreas and other commercial games, install a legitimate copy you own through a supported store or configure a legally obtained copy in Lutris/Bottles. Compatibility depends on the game version, GPU driver and Proton/Wine version. Some titles require community fixes.
+On the first desktop login, Kinetix offers to open Control Centre. Users can configure hostname, time zone, network and SSH then, or dismiss the prompt and open Control Centre later. The wizard does not silently enable remote access or overwrite existing user preferences.
 
-The installer enables i386 architecture when installing Debian's Steam package on amd64. Suitable graphics drivers and Vulkan support are recommended.
+## Kinetix Imager
 
-## Wallpaper and icons
+The Kinetix Imager launcher opens the upstream Raspberry Pi Imager when it is installed. Otherwise, it opens the official download page. Raspberry Pi Imager is a separate upstream application available for Windows, macOS and Linux; it can write and verify boot media and preconfigure hostname, locale, credentials, Wi-Fi and SSH for compatible images. Kinetix does not reimplement disk flashing or bypass the Imager's destructive-write confirmation.
 
-The **Change Wallpaper** application opens a native file picker and applies the selected image to the KDE Plasma desktop. The same controls remain available in System Settings → Wallpaper.
+Official download and documentation: https://www.raspberrypi.com/software/ and https://www.raspberrypi.com/documentation/computers/imager.html
 
-The desktop uses real upstream Papirus/Breeze icons and application-provided icons rather than emoji tiles or invented logos. KDE Discover provides the graphical software center.
+## Software categories
+
+Productivity, internet, creative work, multimedia, developer tools, maker/electronics, Raspberry Pi/embedded development, science/education, security learning, gaming, accessibility and system maintenance.
+
+## PC games and commercial titles
+
+The gaming bundle installs launchers, emulators and open-source games. Commercial games such as GTA require a valid user-owned copy and are not bundled. Compatibility depends on game version, GPU driver and Proton/Wine version.
 
 ## Limitations
 
-Bundles are optional and never install automatically. Package availability is checked against Debian Trixie in CI; Flatpak IDs are syntax-checked and resolved by Flathub at install time. CI cannot guarantee every app or game works on every GPU, machine or game release. Commercial games require a valid license and separately obtained game files.
+Bundles are optional. Package availability is checked against Debian Trixie in CI; Flatpak IDs are resolved at install time. Automated tests cannot guarantee every app, game or hardware peripheral works on every machine.
