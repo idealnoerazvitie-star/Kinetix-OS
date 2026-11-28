@@ -36,6 +36,9 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v7
 
+      - name: Test distro-inspired utilities
+        run: bash tests/test-distro-features.sh
+
       - name: Build ISO and run QEMU boot smoke test
         shell: bash
         run: |

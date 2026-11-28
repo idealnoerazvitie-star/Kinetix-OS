@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+if ! command -v etckeeper >/dev/null 2>&1; then
+  echo "etckeeper is not installed." >&2
+  exit 1
+fi
+
+run_etckeeper() {
+  if [[ "$(id -u)" -eq 0 ]]; then
+    etckeeper "$@"
+  elif command -v sudo >/dev/null 2>&1; then
+    sudo etckeeper "$@"
+  else
+    echo "Run this command as root or install sudo." >&2
+    return 1
+  fi
+}
+
+case "${1:-menu}" in
+  status)
+    run_etckeeper vcs status --short
+    ;;
+  history)
+    run_etckeeper vcs log -n 20 --oneline
+    ;;
+  diff)
+    run_etckeeper vcs diff
+    ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "KDialog is required for menu mode." >&2; exit 1; }
+    choice="$(kdialog --title "Kinetix Configuration History" --menu "etckeeper records changes to /etc around package operations. This is not a full-system backup." \
+      status "Show uncommitted configuration changes" \
+      history "View recent configuration history" \
+      diff "Compare current /etc with last commit")" || exit 0
+    case "$choice" in status|history|diff) konsole -e bash -lc "kinetix-config-history $choice; echo; read -r -p 'Press Enter to close...'" ;;
+    *) exit 0 ;;
+    esac
+    ;;
+  *)
+    echo "Usage: kinetix-config-history [menu|status|history|diff]" >&2
+    exit 2
+    ;;
+esac
