@@ -1,0 +1,6 @@
+# Kinetix OS compressed swap configuration.
+# LZ4 favors low CPU overhead and fast compression/decompression.
+# PERCENT is a maximum logical zram size; physical RAM is used only as pages are stored.
+ALGO=lz4
+PERCENT=50
+PRIORITY=100
