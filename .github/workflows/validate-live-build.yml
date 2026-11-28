@@ -97,6 +97,9 @@ jobs:
           sh -n auto/config
           sh -n scripts/build-iso.sh
           bash -n scripts/kinetix-firstboot.sh
+          bash -n scripts/hardware-report.sh
+          bash -n config/includes.chroot/usr/local/bin/kinetix-hardware-report
+          cmp scripts/hardware-report.sh config/includes.chroot/usr/local/bin/kinetix-hardware-report
           bash -n scripts/install-bundle.sh
           bash -n config/includes.chroot/usr/local/bin/kinetix-bundle
           bash -n config/includes.chroot/usr/local/bin/kinetix-firstboot.sh
