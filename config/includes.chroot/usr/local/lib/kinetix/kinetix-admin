@@ -49,7 +49,7 @@ case "$action" in
     config=""
     for candidate in /boot/firmware/config.txt /boot/config.txt; do [[ -f "$candidate" ]] && { config="$candidate"; break; }; done
     [[ -n "$config" && -w "$config" ]] || { echo "Writable Raspberry Pi boot config.txt was not found." >&2; exit 1; }
-    backup="$config.kinetix-backup.$(date +%Y%m%d%H%M%S)"
+    backup="$config.kinetix-backup.$(date +%Y%m%d%H%M%S%N)"
     cp -a -- "$config" "$backup"
     temp="$(mktemp "${config}.XXXXXX")"
     case "$feature" in
@@ -61,7 +61,7 @@ case "$action" in
       audio) pattern="^[[:space:]]*dtparam=audio=" ;;
     esac
     awk -v pattern="$pattern" '$0 !~ pattern' "$config" > "$temp"
-    if [[ -n "$line" ]]; then printf '\n# Managed by Kinetix Control Centre\n%s\n' "$line" >> "$temp"; fi
+    if [[ -n "$line" ]]; then printf '\n[all]\n# Managed by Kinetix Control Centre\n%s\n' "$line" >> "$temp"; fi
     chmod --reference="$config" "$temp"
     chown --reference="$config" "$temp"
     mv -f -- "$temp" "$config"

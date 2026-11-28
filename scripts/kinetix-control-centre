@@ -21,6 +21,7 @@ while true; do
     audio "Audio settings" \
     display "Display and graphics settings" \
     peripherals "GPIO, I2C, SPI and camera diagnostics" \
+    pi-interfaces "Enable Raspberry Pi hardware interfaces" \
     software "Install optional software bundles" \
     imager "Prepare a Raspberry Pi SD card / USB drive" \
     settings "Open KDE System Settings" \
@@ -48,6 +49,7 @@ while true; do
     audio) command -v pavucontrol >/dev/null && pavucontrol || systemsettings kcm_pulseaudio ;;
     display) systemsettings kcm_kscreen ;;
     peripherals) command -v kinetix-hardware-report >/dev/null && konsole -e kinetix-hardware-report || kdialog --sorry "Hardware diagnostic utility is not installed." ;;
+    pi-interfaces) kinetix-pi-config ;;
     software)
       bundle="$(kdialog --title "Software bundles" --inputbox "Enter a bundle name. Use kinetix-bundle --list to see all bundles." "raspberry-pi")" || continue
       konsole -e bash -lc "sudo kinetix-bundle '$bundle'; read -r -p 'Press Enter to close...'"

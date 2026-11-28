@@ -101,6 +101,9 @@ jobs:
           bash -n config/includes.chroot/usr/local/bin/kinetix-control-centre
           cmp scripts/kinetix-control-centre config/includes.chroot/usr/local/bin/kinetix-control-centre
           bash -n scripts/kinetix-imager
+          bash -n scripts/kinetix-pi-config
+          bash -n config/includes.chroot/usr/local/bin/kinetix-pi-config
+          cmp scripts/kinetix-pi-config config/includes.chroot/usr/local/bin/kinetix-pi-config
           bash -n config/includes.chroot/usr/local/bin/kinetix-imager
           cmp scripts/kinetix-imager config/includes.chroot/usr/local/bin/kinetix-imager
           bash -n scripts/install-bundle.sh
