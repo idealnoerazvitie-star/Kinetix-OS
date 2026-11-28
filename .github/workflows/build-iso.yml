@@ -38,6 +38,8 @@ jobs:
 
       - name: Test distro-inspired utilities
         run: bash tests/test-distro-features.sh
+      - name: Test performance configuration
+        run: bash tests/test-performance-config.sh
 
       - name: Build ISO and run QEMU boot smoke test
         shell: bash
