@@ -8,6 +8,22 @@ grep -Fq 'lb config noauto \' "$CONFIG" || { echo "auto/config must call lb conf
 for option in '--security true' '--updates true' '--apt-secure true' '--apt-indices true' '--distribution trixie' '--debian-installer live' '--debian-installer-gui true'; do
   grep -Fq -- "$option" "$CONFIG" || { echo "Missing live-build option: $option" >&2; exit 1; }
 done
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+mkdir -p "$TMP/bin"
+cat > "$TMP/bin/lb" <<'STUB'
+#!/bin/sh
+printf '%s\n' "$@" > "$KINETIX_LB_ARGS_FILE"
+STUB
+chmod +x "$TMP/bin/lb"
+export KINETIX_LB_ARGS_FILE="$TMP/lb-args"
+PATH="$TMP/bin:$PATH" sh "$CONFIG"
+[[ -s "$KINETIX_LB_ARGS_FILE" ]]
+[[ "$(sed -n '1p' "$KINETIX_LB_ARGS_FILE")" == config ]]
+[[ "$(sed -n '2p' "$KINETIX_LB_ARGS_FILE")" == noauto ]]
+grep -Fxq -- '--security' "$KINETIX_LB_ARGS_FILE"
+grep -Fxq -- '--updates' "$KINETIX_LB_ARGS_FILE"
+
 awk '
   /^[[:space:]]*#/ || /^[[:space:]]*$/ { next }
   {
