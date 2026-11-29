@@ -33,6 +33,12 @@ Kinetix OS is a Debian Trixie-based distribution. The primary desktop target is 
 - First-login welcome prompt with opt-in setup; SSH remains disabled unless the user enables it.
 - Kinetix Imager launcher integrates the upstream Raspberry Pi Imager if installed, otherwise links to the official cross-platform download.
 
+### Release readiness (Phase VII)
+- Reproducible SPDX 2.3 inventory generated from the built image's installed dpkg package database.
+- SHA-256 manifest verification and release-artifact consistency checks.
+- Tag-triggered GitHub Release publication only after the ISO build and QEMU boot job succeeds.
+- Optional detached GPG signature for the checksum manifest when a maintainer-provided signing key is configured; no private key is stored in the repository.
+
 ## Remaining Raspberry Pi parity milestones
 
 - Device-specific Raspberry Pi 4/5 ARM64 images with correct firmware, bootloader, kernel, device trees and overlays.
@@ -49,9 +55,6 @@ Kinetix OS is a Debian Trixie-based distribution. The primary desktop target is 
 - Physical installer qualification and model-specific hardware testing remain manual; preflight is informational only.
 - Backup/restore integration review and accessibility refinement beyond the current launchers.
 - Model-specific printer/scanner testing and UEFI/QEMU ARM64 validation for Apple Silicon virtual machines.
-- Signed release checksums and documented hardware compatibility.
-- UEFI/QEMU ARM64 validation for Apple Silicon virtual machines.
-- Signed release checksums and documented hardware compatibility.
 
 ## Validation
 
