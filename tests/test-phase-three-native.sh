@@ -7,12 +7,13 @@ for f in "$ROOT/scripts/kinetix-appearance" "$ROOT/scripts/kinetix-system" \
   "$ROOT/config/includes.chroot/usr/local/bin/kinetix-appearance" \
   "$ROOT/config/includes.chroot/usr/local/bin/kinetix-system" \
   "$ROOT/scripts/kinetix-suite" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-suite" \
-  "$ROOT/config/includes.chroot/usr/local/bin/kinetix-control-centre" "$HOOK"; do
+  "$ROOT/scripts/kinetix-control-centre" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-control-centre" "$HOOK"; do
   bash -n "$f" 2>/dev/null || sh -n "$f"
 done
 cmp -s "$ROOT/scripts/kinetix-appearance" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-appearance"
 cmp -s "$ROOT/scripts/kinetix-system" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-system"
 cmp -s "$ROOT/scripts/kinetix-suite" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-suite"
+cmp -s "$ROOT/scripts/kinetix-control-centre" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-control-centre"
 grep -Fq 'rustc --edition=2021' "$HOOK"
 grep -Fq 'plasma-apply-colorscheme' "$RUST"
 grep -Fq 'MemAvailable:' "$RUST"

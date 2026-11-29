@@ -25,7 +25,8 @@ while true; do
     connect "Kinetix Connect" \
     sync "Kinetix Sync" \
     monitor "System Monitor" \
-    appearance "Desktop appearance" \
+    appearance "Kinetix Appearance" \
+    system-report "Kinetix System Report" \
     security "Security Center / Firewall" \
     network-tools "Network diagnostics" \
     developer "Developer tools" \
@@ -51,7 +52,9 @@ while true; do
     suite) kinetix-suite menu ;;
     store|settings|update|hardware|rescue) kinetix-center "$choice" ;;
     gaming|studio|connect|sync|ai|cloud) kinetix-media "$choice" ;;
-    drivers|recovery|monitor|appearance|security|welcome|power|history) kinetix-suite "$choice" ;;
+    drivers|recovery|monitor|security|welcome|power|history) kinetix-suite "$choice" ;;
+    appearance) kinetix-appearance ;;
+    system-report) kinetix-system ;;
     network-tools) kinetix-suite network ;;
     developer) kinetix-suite developer ;;
     system)
