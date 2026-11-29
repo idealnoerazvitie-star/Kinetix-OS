@@ -8,8 +8,8 @@ Kinetix OS feature suite
 Usage: kinetix-suite <module>
 
 Modules:
-  menu store settings update hardware rescue drivers recovery backup gaming monitor appearance updates
-  security terminal welcome cloud ai network developer pi power history studio connect sync system
+  menu store software-centre settings update hardware rescue drivers recovery backup gaming monitor appearance updates
+  security terminal welcome cloud ai network developer pi power history studio connect sync system bundle-centre
   backup-run <destination>
 EOF
 }
@@ -25,7 +25,7 @@ case "${1:-menu}" in
   --help|-h|help) usage ;;
   menu)
     choice="$(kdialog --title "$APP" --menu "Choose a Kinetix tool" \
-      store "Kinetix Store" settings "Kinetix Settings" update "Kinetix Update" hardware "Kinetix Hardware" rescue "Kinetix Rescue" drivers "Driver Center" recovery "Recovery Manager" backup "Back up personal files" gaming "Gaming Mode" studio "Kinetix Studio" connect "Kinetix Connect" sync "Kinetix Sync" monitor "System Monitor" appearance "Kinetix Appearance" system "Kinetix System Report" updates "Update Manager" security "Security Center" terminal "Terminal" welcome "Welcome / setup" cloud "Cloud sync (rclone)" ai "Local AI assistant" network "Network diagnostics" developer "Developer tools" pi "Raspberry Pi tools" power "Power profiles" history "Configuration history")" || exit 0
+      store "Kinetix Store" software-centre "Kinetix Software Centre" settings "Kinetix Settings" update "Kinetix Update" hardware "Kinetix Hardware" rescue "Kinetix Rescue" drivers "Driver Center" recovery "Recovery Manager" backup "Back up personal files" gaming "Gaming Mode" studio "Kinetix Studio" connect "Kinetix Connect" sync "Kinetix Sync" monitor "System Monitor" appearance "Kinetix Appearance" system "Kinetix System Report" updates "Update Manager" security "Security Center" terminal "Terminal" welcome "Welcome / setup" cloud "Cloud sync (rclone)" ai "Local AI assistant" network "Network diagnostics" developer "Developer tools" pi "Raspberry Pi tools" power "Power profiles" history "Configuration history")" || exit 0
     case "$choice" in store|settings|update|hardware|rescue) exec kinetix-center "$choice" ;; gaming|studio|connect|sync|ai|cloud) exec kinetix-media "$choice" ;; *) exec kinetix-suite "$choice" ;; esac
     ;;
   store-legacy)
@@ -96,10 +96,8 @@ case "${1:-menu}" in
     esac
     ;;
   terminal) exec konsole ;;
-  welcome)
-    choice="$(kdialog --title "Welcome to Kinetix OS" --menu "Quick setup checklist" network "Configure network" updates "Install updates" appearance "Personalize desktop" security "Review firewall" hardware "View hardware report" done "Finish")" || exit 0
-    case "$choice" in network) exec kinetix-suite network ;; updates) exec kinetix-suite updates ;; appearance) exec kinetix-suite appearance ;; security) exec kinetix-suite security ;; hardware) exec kinetix-suite drivers ;; done) say "Welcome to Kinetix OS! You can reopen these tools from Kinetix Control Centre." ;; esac
-    ;;
+  welcome) exec kinetix-welcome ;;
+  bundle-centre|software-centre) exec kinetix-bundle-centre ;;
   cloud) exec kinetix-media sync ;;
   ai) exec kinetix-media ai ;;
   network)

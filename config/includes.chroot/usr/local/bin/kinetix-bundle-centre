@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+APP="Kinetix Software Centre"
+CONFIG_FILE="\${KINETIX_BUNDLES_FILE:-/usr/share/kinetix/app-bundles.yaml}"
+SCRIPT_DIR="$(cd -- "$(dirname -- "\${BASH_SOURCE[0]}")" && pwd)"
+if [[ ! -r "$CONFIG_FILE" && -r "$SCRIPT_DIR/../config/app-bundles.yaml" ]]; then CONFIG_FILE="$SCRIPT_DIR/../config/app-bundles.yaml"; fi
+usage(){ echo "Usage: kinetix-bundle-centre [--list | --preview BUNDLE | --help]"; }
+[[ -r "$CONFIG_FILE" ]] || { echo "Bundle configuration not found: $CONFIG_FILE" >&2; exit 1; }
+command -v python3 >/dev/null 2>&1 || { echo "python3 is required." >&2; exit 1; }
+case "\${1:-}" in
+  --help|-h) usage; exit 0 ;;
+  --list)
+    python3 - "$CONFIG_FILE" <<'PY'
+import re,sys,yaml
+with open(sys.argv[1],encoding="utf-8") as f: data=yaml.safe_load(f) or {}
+for name,item in (data.get("bundles") or {}).items():
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*",str(name)): continue
+    item=item if isinstance(item,dict) else {}
+    print(f"{name}\t{item.get('description','')}\t{len(item.get('packages',[]) or [])}\t{len(item.get('flatpak',[]) or [])}")
+PY
+    exit 0 ;;
+  --preview)
+    [[ -n "\${2:-}" ]] || { usage >&2; exit 2; }
+    exec kinetix-bundle --dry-run "$2"
+    ;;
+  "") ;;
+  *) usage >&2; exit 2 ;;
+esac
+command -v kdialog >/dev/null 2>&1 || { echo "KDialog is required." >&2; exit 1; }
+command -v kinetix-bundle >/dev/null 2>&1 || { kdialog --error "Kinetix bundle installer is not installed."; exit 1; }
+records="$(python3 - "$CONFIG_FILE" <<'PY'
+import re,sys,yaml
+with open(sys.argv[1],encoding="utf-8") as f: data=yaml.safe_load(f) or {}
+bundles=data.get("bundles") or {}
+for name,item in bundles.items():
+    if not isinstance(name,str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]*",name): continue
+    if not isinstance(item,dict): continue
+    apt=item.get("packages") or []; flatpak=item.get("flatpak") or []
+    if not isinstance(apt,list) or not isinstance(flatpak,list): continue
+    desc=str(item.get("description","")).replace("\t"," ").replace("\n"," ")
+    print(f"{name}\t{desc}\t{len(apt)}\t{len(flatpak)}")
+PY
+)"
+mapfile -t lines <<< "$records"
+menu_args=()
+for line in "\${lines[@]}"; do
+  IFS=$'\t' read -r name description apt_count flatpak_count <<< "$line"
+  menu_args+=("$name" "$description  [APT: $apt_count | Flatpak: $flatpak_count]")
+done
+(("\${#menu_args[@]}" > 0)) || { kdialog --error "No valid software bundles were found."; exit 1; }
+bundle="$(kdialog --title "$APP" --menu "Choose a bundle to inspect. Nothing is installed until you confirm." "\${menu_args[@]}")" || exit 0
+[[ "$bundle" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { kdialog --error "Invalid bundle selection."; exit 2; }
+preview="$(mktemp)"
+trap 'rm -f "$preview"' EXIT
+if ! kinetix-bundle --dry-run "$bundle" > "$preview" 2>&1; then
+  kdialog --title "$APP" --textbox "$preview" 760 520
+  exit 1
+fi
+kdialog --title "$APP — $bundle" --textbox "$preview" 760 520
+if ! kdialog --title "$APP" --warningyesno "Install the '$bundle' bundle now?\n\nDebian packages use your configured APT repositories. Flatpak apps are downloaded from Flathub only if this bundle includes them. This may download a large amount of data."; then
+  exit 0
+fi
+exec konsole -e sudo kinetix-bundle "$bundle"

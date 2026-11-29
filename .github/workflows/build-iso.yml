@@ -53,6 +53,9 @@ jobs:
       - name: Test Phase III native desktop tools
         run: bash tests/test-phase-three-native.sh
 
+      - name: Test Phase IV onboarding and software centre
+        run: bash tests/test-phase-four-onboarding.sh
+
       - name: Build ISO and run QEMU boot smoke test
         shell: bash
         run: |

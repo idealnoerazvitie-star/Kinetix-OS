@@ -33,6 +33,7 @@ while true; do
     cloud "Cloud sync setup" \
     ai "Local AI assistant" \
     welcome "Welcome / first-run setup" \
+    bundle-centre "Kinetix Software Centre" \
     power "Power profiles" \
     history "System configuration history" \
     system "System updates and package repair" \
@@ -52,7 +53,7 @@ while true; do
     suite) kinetix-suite menu ;;
     store|settings|update|hardware|rescue) kinetix-center "$choice" ;;
     gaming|studio|connect|sync|ai|cloud) kinetix-media "$choice" ;;
-    drivers|recovery|monitor|security|welcome|power|history) kinetix-suite "$choice" ;;
+    drivers|recovery|monitor|security|power|history) kinetix-suite "$choice" ;;\n    welcome) kinetix-welcome ;;\n    bundle-centre) kinetix-bundle-centre ;;
     appearance) kinetix-appearance ;;
     system-report) kinetix-system ;;
     network-tools) kinetix-suite network ;;
@@ -80,10 +81,7 @@ while true; do
     display) systemsettings kcm_kscreen ;;
     peripherals) command -v kinetix-hardware-report >/dev/null && konsole -e kinetix-hardware-report || kdialog --sorry "Hardware diagnostic utility is not installed." ;;
     pi-interfaces) kinetix-pi-config ;;
-    software)
-      bundle="$(kdialog --title "Software bundles" --inputbox "Enter a bundle name. Use kinetix-bundle --list to see all bundles." "raspberry-pi")" || continue
-      konsole -e bash -lc "sudo kinetix-bundle '$bundle'; read -r -p 'Press Enter to close...'"
-      ;;
+    software) kinetix-bundle-centre ;;
     imager) command -v kinetix-imager >/dev/null && kinetix-imager || xdg-open https://www.raspberrypi.com/software/ ;;
     quit) exit 0 ;;
   esac

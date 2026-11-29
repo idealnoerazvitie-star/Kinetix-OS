@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+APP="Kinetix Welcome"
+usage(){ echo "Usage: kinetix-welcome [--first-run | --help]"; }
+case "\${1:-}" in --help|-h) usage; exit 0;; --first-run|"") ;; *) usage >&2; exit 2;; esac
+command -v kdialog >/dev/null 2>&1 || { echo "KDialog is required." >&2; exit 1; }
+if [[ "\${1:-}" == "--first-run" ]]; then
+  kdialog --title "$APP" --msgbox "Welcome to Kinetix OS!\n\nThis short guide helps you personalize your desktop and find optional software. You can skip any step and reopen it later from Kinetix Control Centre."
+fi
+while true; do
+  choice="$(kdialog --title "$APP" --menu "Your computer is ready. Choose an optional setup task:" \
+    appearance "Personalize the desktop theme and wallpaper" \
+    software "Browse and install optional software bundles" \
+    control "Open Kinetix Control Centre" \
+    system "View a read-only system report" \
+    safety "Review privacy and security defaults" \
+    finish "Finish setup")" || exit 0
+  case "$choice" in
+    appearance) kinetix-appearance ;;
+    software) kinetix-bundle-centre ;;
+    control) kinetix-control-centre ;;
+    system) kinetix-system ;;
+    safety)
+      kdialog --title "$APP — Security" --msgbox "Kinetix does not enable SSH or a firewall automatically.\n\nEnable remote access only when you need it and only on trusted networks. Review firewall rules before enabling UFW. Install software from Debian repositories or the explicitly selected Flathub source. Keep backups before disk or recovery operations."
+      ;;
+    finish)
+      kdialog --title "$APP" --msgbox "Setup guide finished. You can reopen Kinetix Welcome from the application menu or Kinetix Control Centre."
+      exit 0
+      ;;
+  esac
+done

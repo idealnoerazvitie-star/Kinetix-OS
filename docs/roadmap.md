@@ -11,6 +11,11 @@ Kinetix OS is a Debian Trixie-based distribution. The primary desktop target is 
 - Dolphin, Konsole, KDE Discover, System Settings and KDE Connect.
 - Native wallpaper picker and first-login desktop setup.
 
+### Guided setup and Software Centre
+- First-login Kinetix Welcome guide with optional desktop personalization, security guidance and Control Centre links.
+- Graphical software bundle browser backed by the existing YAML catalogue, dry-run preview and explicit install confirmation.
+- Headless login remains non-blocking; no software or privileged settings are applied automatically.
+
 ### Native Kinetix applications and appearance
 - Rust-native, read-only system report for OS, kernel, CPU, memory, storage, network and PCI devices.
 - Kinetix Appearance presets for dark/light KDE Breeze schemes, blue accent colors and wallpaper selection.
@@ -36,7 +41,7 @@ Kinetix OS is a Debian Trixie-based distribution. The primary desktop target is 
 ## Remaining desktop milestones
 
 - Guided account creation for installed images and a safer installer/first-boot handoff.
-- Graphical software bundle selector with package source, licence and size.
+- Package licence/source metadata and estimated download size in the graphical bundle selector.
 - Backup/restore integration, accessibility review, power profiles and printer/scanner setup.
 - UEFI/QEMU ARM64 validation for Apple Silicon virtual machines.
 - Signed release checksums and documented hardware compatibility.
