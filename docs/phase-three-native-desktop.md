@@ -22,4 +22,4 @@ Phase III introduces a small Rust-native system utility and Kinetix-branded desk
 - Theme changes affect the current user's KDE configuration only; the previous kdeglobals file is backed up.
 - No kernel, systemd, GRUB, SDDM authentication or KDE Plasma core code is replaced.
 - The live-build hook fails the ISO build if the Rust compiler or source file is missing, so an ISO cannot silently ship without the native binary.
-- QEMU CI validates build/boot behavior only; real GPU, display, keyboard, Wi-Fi and Raspberry Pi hardware still require physical testing.
+- Static CI checks validate source-level behavior only; real GPU, display, keyboard, Wi-Fi and Raspberry Pi hardware still require physical testing.
