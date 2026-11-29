@@ -70,6 +70,10 @@ simple-scan
 sane-utils
 sane-airscan
 ipp-usb
+simple-scan
+sane-utils
+sane-airscan
+ipp-usb
 firmware-linux
 firmware-linux-nonfree
 firmware-misc-nonfree
