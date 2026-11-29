@@ -20,7 +20,7 @@ Open the project website to try the interactive Kinetix desktop mock-up in a bro
 
 The real operating system is distributed as a bootable Debian Live ISO. On Windows, macOS and Linux, the recommended safe way to try it is inside VirtualBox, VMware or UTM (depending on host support). See [the cross-platform installation guide](docs/install-on-windows-macos-linux.md).
 
-The primary release target is **amd64 / x86-64**. An experimental ARM64 ISO build workflow now exists, but its artifact is not yet boot-verified or supported for installation. Windows and Linux x86-64 hosts can run the amd64 ISO in a compatible VM. Intel Macs may run it in a supported VM. Apple Silicon users should wait for the ARM64 image to pass UEFI/QEMU validation before relying on it; see [the ARM64 build status](docs/arm64-build.md). Kinetix is not a native Windows/macOS installer and cannot replace those systems as an ordinary desktop app. Physical installation is only for compatible PCs and requires a verified installer, backups and careful disk selection.
+The primary target is **amd64 / x86-64**. An ARM64 build path exists for manual experimentation, but ARM64 images are not verified or supported for installation. Windows and Linux x86-64 hosts can run the amd64 ISO in a compatible VM. Intel Macs may run it in a supported VM. Apple Silicon users should wait for a validated ARM64 image; see [the ARM64 build status](docs/arm64-build.md). Kinetix is not a native Windows/macOS installer and cannot replace those systems as an ordinary desktop app. Physical installation requires a verified installer, backups and careful disk selection.
 
 ## Kinetix Desktop Suite
 
@@ -50,7 +50,7 @@ Kinetix Software Centre displays package sources, licence notices and a read-onl
 
 ## Release readiness (Phase VII)
 
-The release workflow builds the amd64 ISO, performs a QEMU boot smoke test, generates an SPDX 2.3 inventory of installed Debian packages, writes a SHA-256 manifest and verifies the manifest and SBOM before the build artifact is uploaded. Tagged releases are gated on a successful build-and-boot job. If repository secrets `RELEASE_GPG_PRIVATE_KEY` and (when needed) `RELEASE_GPG_PASSPHRASE` are configured, the workflow also creates a detached GPG signature for `SHA256SUMS`. Without a signing key, the release is explicitly unsigned; checksums alone are not publisher signatures. See [the Phase VII guide](docs/phase-seven-release-readiness.md).
+Kinetix includes local release-verification utilities that can generate an SPDX 2.3 package inventory and verify a SHA-256 manifest and SBOM. These utilities do not imply that an ISO has been built, boot-tested, signed or published. There is currently no automatic ISO build, QEMU test or tagged-release publishing workflow. See [the Phase VII guide](docs/phase-seven-release-readiness.md).
 
 ## Kinetix Core Applications (Phase I)
 
@@ -124,7 +124,7 @@ The build downloads packages from Debian repositories and may take a while. To t
 bash scripts/verify-iso.sh path/to/image.iso
 ```
 
-GitHub Actions validates package availability, dependencies, shell scripts and Debian Live configuration, then builds the ISO and attempts a BIOS-mode QEMU boot test. Workflow artifacts are retained for 14 days.
+GitHub Actions runs source-level regression and configuration checks only. It does not build an ISO, launch QEMU or publish installation images. The ISO build remains a manual local operation.
 
 ## Hardware and release status
 
