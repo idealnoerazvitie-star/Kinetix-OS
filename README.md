@@ -34,7 +34,7 @@ before using restore, firewall, cloud-sync or hardware-specific functions.
 The suite uses Debian packages and native KDE tools; cloud and local-AI services
 require separate user configuration.
 
-## Software bundles
+## Kinetix Core Applications (Phase I)\n\nThe core application centre adds **Kinetix Store**, **Settings**, **Update**, **Hardware** and **Rescue**. Open them from Kinetix Control Centre or run `kinetix-center menu`. Store uses KDE Discover and Debian APT repositories; Settings opens KDE configuration modules; Update runs explicit APT operations; Hardware provides read-only device diagnostics; Rescue provides Timeshift snapshot controls and recovery guidance. See [the Phase I guide](docs/phase-one-core-apps.md).\n\n## Software bundles
 
 Optional bundles cover productivity, internet, creative work, multimedia, development, electronics/maker projects, science and education, security learning, gaming, accessibility and system maintenance.
 

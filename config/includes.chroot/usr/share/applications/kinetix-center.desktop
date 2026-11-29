@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Kinetix Core Applications
+Name[ru]=Основные приложения Kinetix
+Comment=Store, settings, updates, hardware and rescue tools
+Comment[ru]=Магазин, настройки, обновления, оборудование и восстановление
+Exec=kinetix-center menu
+Icon=applications-system
+Terminal=false
+Categories=System;Settings;
