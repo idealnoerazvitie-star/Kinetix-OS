@@ -29,4 +29,4 @@ Phase IV adds a first-login guide and a graphical front end for the existing opt
 
 ## Validation
 
-Run \`bash tests/test-phase-four-onboarding.sh\` and the full ISO/QEMU workflow. A successful QEMU boot is not a substitute for testing the wizard in a real graphical session.
+Run `bash tests/test-phase-four-onboarding.sh` for source-level regression checks. These checks do not build or boot an ISO; test the wizard in a real graphical session before release.
