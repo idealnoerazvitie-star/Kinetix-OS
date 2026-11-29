@@ -56,6 +56,9 @@ jobs:
       - name: Test Phase IV onboarding and software centre
         run: bash tests/test-phase-four-onboarding.sh
 
+      - name: Test Phase V installation readiness
+        run: bash tests/test-phase-five-install-readiness.sh
+
       - name: Build ISO and run QEMU boot smoke test
         shell: bash
         run: |

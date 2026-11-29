@@ -33,7 +33,8 @@ while true; do
     cloud "Cloud sync setup" \
     ai "Local AI assistant" \
     welcome "Welcome / first-run setup" \
-    bundle-centre "Kinetix Software Centre" \
+    bundle-centre "Kinetix Software Centre" \\
+    install-check "Installation readiness" \\
     power "Power profiles" \
     history "System configuration history" \
     system "System updates and package repair" \
@@ -56,6 +57,7 @@ while true; do
     drivers|recovery|monitor|security|power|history) kinetix-suite "$choice" ;;
     welcome) kinetix-welcome ;;
     bundle-centre) kinetix-bundle-centre ;;
+    install-check) kinetix-install-check --gui ;;
     appearance) kinetix-appearance ;;
     system-report) kinetix-system ;;
     network-tools) kinetix-suite network ;;

@@ -16,6 +16,11 @@ Kinetix OS is a Debian Trixie-based distribution. The primary desktop target is 
 - Graphical software bundle browser backed by the existing YAML catalogue, dry-run preview and explicit install confirmation.
 - Headless login remains non-blocking; no software or privileged settings are applied automatically.
 
+### Installation readiness (Phase V)
+- Read-only Kinetix Install Readiness report for architecture, CPU/RAM, firmware boot mode, Secure Boot, PCI graphics/network inventory, NetworkManager and block devices.
+- GUI launcher and Control Centre / suite entry point; report export uses owner-only file permissions.
+- Explicit safety boundary: no partitioning, formatting, package installation, bootloader or firmware changes.
+
 ### Native Kinetix applications and appearance
 - Rust-native, read-only system report for OS, kernel, CPU, memory, storage, network and PCI devices.
 - Kinetix Appearance presets for dark/light KDE Breeze schemes, blue accent colors and wallpaper selection.
@@ -41,6 +46,7 @@ Kinetix OS is a Debian Trixie-based distribution. The primary desktop target is 
 ## Remaining desktop milestones
 
 - Guided account creation for installed images and a safer installer/first-boot handoff.
+- Physical installer qualification and model-specific hardware testing remain manual; preflight is informational only.
 - Package licence/source metadata and estimated download size in the graphical bundle selector.
 - Backup/restore integration, accessibility review, power profiles and printer/scanner setup.
 - UEFI/QEMU ARM64 validation for Apple Silicon virtual machines.
