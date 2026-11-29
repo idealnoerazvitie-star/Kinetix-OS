@@ -25,4 +25,44 @@ grep -Fq 'bundle-centre' "$ROOT/scripts/kinetix-control-centre"
 grep -Fq 'bundle-centre' "$ROOT/scripts/kinetix-suite"
 grep -Fq 'Kinetix Software Centre' "$ROOT/config/includes.chroot/usr/share/applications/kinetix-bundle-centre.desktop"
 grep -Fq 'Kinetix Welcome' "$ROOT/config/includes.chroot/usr/share/applications/kinetix-welcome.desktop"
+
+mkdir -p "$TMP/bin" "$TMP/home"
+cat > "$TMP/bin/kdialog" <<'EOF'
+#!/usr/bin/env bash
+case "$*" in
+  *--menu*) echo gaming ;;
+  *--warningyesno*) [[ "${KINETIX_TEST_CONFIRM:-no}" == yes ]] ;;
+  *) exit 0 ;;
+esac
+EOF
+cat > "$TMP/bin/kinetix-bundle" <<'EOF'
+#!/usr/bin/env bash
+if [[ "${1:-}" == --dry-run ]]; then echo "Preview only: $2"; else echo "install:$*" >> "$KINETIX_INSTALL_LOG"; fi
+EOF
+cat > "$TMP/bin/konsole" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$KINETIX_KONSOLE_LOG"
+EOF
+cat > "$TMP/bin/kinetix-welcome" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$KINETIX_WELCOME_LOG"
+EOF
+chmod +x "$TMP/bin/"*
+export PATH="$TMP/bin:$PATH"
+export KINETIX_BUNDLES_FILE="$ROOT/config/app-bundles.yaml"
+export KINETIX_INSTALL_LOG="$TMP/install.log"
+export KINETIX_KONSOLE_LOG="$TMP/konsole.log"
+bash "$ROOT/scripts/kinetix-bundle-centre"
+[[ ! -s "$KINETIX_INSTALL_LOG" ]]
+[[ ! -s "$KINETIX_KONSOLE_LOG" ]]
+KINETIX_TEST_CONFIRM=yes bash "$ROOT/scripts/kinetix-bundle-centre"
+grep -Fq 'sudo kinetix-bundle gaming' "$KINETIX_KONSOLE_LOG"
+[[ ! -s "$KINETIX_INSTALL_LOG" ]]
+
+export HOME="$TMP/home"
+export XDG_CONFIG_HOME="$TMP/config"
+export KINETIX_WELCOME_LOG="$TMP/welcome.log"
+bash "$ROOT/scripts/kinetix-firstboot.sh"
+grep -Fxq -- '--first-run' "$KINETIX_WELCOME_LOG"
+[[ -f "$XDG_CONFIG_HOME/kinetix/firstboot.done" ]]
 echo "Kinetix Phase IV onboarding and software-centre checks passed."
