@@ -9,7 +9,7 @@ Usage: kinetix-suite <module>
 
 Modules:
   menu store settings update hardware rescue drivers recovery backup gaming monitor appearance updates
-  security terminal welcome cloud ai network developer pi power history studio connect sync
+  security terminal welcome cloud ai network developer pi power history studio connect sync system
   backup-run <destination>
 EOF
 }
@@ -80,7 +80,8 @@ case "${1:-menu}" in
   monitor)
     if have plasma-systemmonitor; then exec plasma-systemmonitor; elif have ksysguard; then exec ksysguard; elif have htop; then exec konsole -e htop; else warn "Install plasma-systemmonitor or htop."; fi
     ;;
-  appearance) open_settings kcm_lookandfeel ;;
+  appearance) exec kinetix-appearance ;;
+  system) exec kinetix-system ;;
   updates)
     confirm "Open a terminal to refresh Debian package lists and install available updates?" || exit 0
     terminal bash -lc 'sudo apt-get update && sudo apt-get full-upgrade; echo; read -r -p "Press Enter to close..."'

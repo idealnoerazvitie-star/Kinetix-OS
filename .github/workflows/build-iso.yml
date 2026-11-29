@@ -50,6 +50,9 @@ jobs:
       - name: Test Phase II media and connectivity
         run: bash tests/test-phase-two-media.sh
 
+      - name: Test Phase III native desktop tools
+        run: bash tests/test-phase-three-native.sh
+
       - name: Build ISO and run QEMU boot smoke test
         shell: bash
         run: |

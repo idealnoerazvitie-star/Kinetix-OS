@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+SOURCE=/usr/src/kinetix/kinetix-native.rs
+TARGET=/usr/local/bin/kinetix-native
+if ! command -v rustc >/dev/null 2>&1; then
+  echo "Kinetix native tools: rustc is missing from the live image." >&2
+  exit 1
+fi
+test -s "$SOURCE"
+install -d -m 0755 /usr/local/bin
+rustc --edition=2021 -C opt-level=2 -C debuginfo=0 "$SOURCE" -o "$TARGET"
+chmod 0755 "$TARGET"
+"$TARGET" --help

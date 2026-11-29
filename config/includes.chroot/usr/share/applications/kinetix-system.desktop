@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Kinetix System
+Name[ru]=Система Kinetix
+Comment=Read-only system information and diagnostics
+Comment[ru]=Информация о системе и диагностика без изменений
+Exec=kinetix-system
+Icon=computer
+Terminal=false
+Categories=System;Monitor;
