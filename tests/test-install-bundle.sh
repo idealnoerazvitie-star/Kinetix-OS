@@ -17,7 +17,7 @@ chmod +x "$TMP/bin/apt-get"
 export PATH="$TMP/bin:$PATH"
 
 bash "$ROOT/scripts/install-bundle.sh" --list > "$TMP/bundles.txt"
-grep -q '^gaming$' "$TMP/bundles.txt"
+grep -q "^gaming[[:space:]]" "$TMP/bundles.txt"
 
 bash "$ROOT/scripts/install-bundle.sh" --dry-run productivity > "$TMP/productivity.txt"
 grep -q -- '-s install --no-install-recommends' "$KINETIX_APT_LOG"

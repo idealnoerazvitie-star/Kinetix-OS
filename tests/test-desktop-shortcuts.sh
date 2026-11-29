@@ -10,7 +10,7 @@ packages = {
     line.strip() for line in pathlib.Path(sys.argv[2]).read_text().splitlines()
     if line.strip() and not line.lstrip().startswith("#")
 }
-provided = {"libreoffice": "libreoffice-writer"}
+provided = {"libreoffice": "libreoffice-writer", "obs": "obs-studio"}
 custom = {"kinetix-wallpaper", "kinetix-bundle-centre"}
 errors = []
 files = sorted(desktop_dir.glob("*.desktop"))
