@@ -24,4 +24,4 @@ silently omitted.
 - Installer testing must be performed against a disposable virtual disk before
   recommending installation to a physical computer.
 
-A passing QEMU test is not a claim of universal hardware compatibility.
+Passing static CI is not a claim that an ISO boots or that hardware is universally compatible.
