@@ -4,9 +4,9 @@ Kinetix's primary supported image remains Debian amd64. This repository now cont
 
 ## Build
 
-Run the GitHub Actions workflow **Build experimental Kinetix ARM64 ISO** manually. It uses a native Ubuntu ARM64 runner, sets `KINETIX_ARCH=arm64`, and uploads an artifact named `kinetix-os-arm64-experimental-...`.
+There is currently no automated ARM64 build workflow. To experiment manually, use a Debian ARM64 build host, install the tools listed in the main build guide, and run `KINETIX_ARCH=arm64 sudo ./scripts/build-iso.sh`.
 
-The artifact is a build result, not a supported release. The workflow currently checks that live-build produced an ISO and records its checksum and file type. It does **not** yet prove successful boot on Raspberry Pi hardware, Apple Silicon, UEFI ARM virtual machines, or other ARM devices.
+Any manually produced ARM64 image is experimental, not a supported release. It has not been verified on Raspberry Pi hardware, Apple Silicon, UEFI ARM virtual machines or other ARM devices.
 
 ## Kernel selection
 
@@ -14,7 +14,7 @@ The artifact is a build result, not a supported release. The workflow currently 
 
 ## Support policy
 
-- amd64: primary image; use the normal build and QEMU validation workflow.
+- amd64: primary target; build and validate manually before use.
 - arm64: experimental build only until boot tests and device-specific testing are added.
-- Apple Silicon: use ARM64 virtualization only after the ARM64 image has passed UEFI/QEMU tests. The amd64 ISO requires x86 emulation and is not native.
+- Apple Silicon: do not rely on an ARM64 image until it has passed UEFI and device-specific testing. The amd64 ISO requires x86 emulation and is not native.
 - Raspberry Pi: no device-specific boot image, firmware, device tree, or bootloader configuration is promised by this generic ARM64 ISO.
