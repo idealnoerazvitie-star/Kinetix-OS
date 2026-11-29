@@ -37,7 +37,91 @@ case "${1:-menu}" in
       search)
         query="$(kdialog --title "Kinetix Store" --inputbox "Search Debian package names or descriptions (letters, numbers, spaces, + . -)." "")" || exit 0
         [[ -n "$query" ]] || exit 0
-        [[ "$query" =~ ^[A-Za-z0-9.+ -]{1,80}$ ]] || { warn "Search text contains unsupported characters."; exit 2; }
+        query_re='^[A-Za-z0-9.+ _-]{1,80}
+        terminal bash -lc 'apt-cache search -- "$1"; echo; read -r -p "Press Enter to continue..."' _ "$query"
+        package="$(kdialog --title "Kinetix Store" --inputbox "Enter the exact Debian package name to install (review the search results first)." "")" || exit 0
+        [[ "$package" =~ ^[a-z0-9][a-z0-9+.-]{0,127}$ ]] || { warn "That is not a valid Debian package name."; exit 2; }
+        confirm "Install package '$package' from the configured Debian APT repositories?" || exit 0
+        terminal sudo apt-get install -- "$package"
+        ;;
+    esac
+    ;;
+  settings)
+    choice="$(kdialog --title "Kinetix Settings" --menu "Open a settings category" \
+      all "All system settings" display "Display and monitors" network "Network connections" audio "Audio devices" input "Keyboard and input devices" appearance "Appearance and themes" power "Power management" users "Users and accounts")" || exit 0
+    case "$choice" in
+      all) exec systemsettings ;;
+      display) open_kcm kcm_kscreen ;;
+      network) open_kcm kcm_networkmanagement ;;
+      audio) open_kcm kcm_pulseaudio ;;
+      input) open_kcm kcm_keyboard ;;
+      appearance) open_kcm kcm_lookandfeel ;;
+      power) open_kcm kcm_powerdevil ;;
+      users) open_kcm kcm_users ;;
+    esac
+    ;;
+  update)
+    choice="$(kdialog --title "Kinetix Update" --menu "Updates come from configured Debian repositories. Review package changes in the terminal." \
+      check "Check for available updates" \
+      install "Install system updates" \
+      snapshot "Create a Timeshift snapshot before updating" \
+      cancel "Cancel")" || exit 0
+    case "$choice" in
+      check) terminal bash -lc 'sudo apt-get update && apt list --upgradable; echo; read -r -p "Press Enter to close..."' ;;
+      install) confirm "Run apt-get update and full-upgrade? Review the proposed package changes before confirming in APT." || exit 0; terminal bash -lc 'sudo apt-get update && sudo apt-get full-upgrade; result=$?; echo; if [ "$result" -eq 0 ]; then echo "Update command completed."; else echo "Update failed with exit code $result."; fi; read -r -p "Press Enter to close..."; exit "$result"' ;;
+      snapshot)
+        if ! have timeshift; then warn "Timeshift is not installed."; exit 1; fi
+        confirm "Create a Timeshift system snapshot now? A snapshot destination must already be configured." || exit 0
+        if have pkexec; then pkexec timeshift --create --comments "Before Kinetix update" --tags D
+        else terminal sudo timeshift --create --comments "Before Kinetix update" --tags D
+        fi
+        ;;
+    esac
+    ;;
+  hardware)
+    choice="$(kdialog --title "Kinetix Hardware" --menu "Read-only hardware diagnostics. No drivers are installed automatically." \
+      report "Full hardware report (inxi)" \
+      sensors "Temperatures and fan sensors" \
+      firmware "Firmware device and update inspection" \
+      disks "Storage health and SMART scan" \
+      cancel "Cancel")" || exit 0
+    case "$choice" in
+      report) have inxi && terminal bash -lc 'inxi -Fxxxz; echo; read -r -p "Press Enter to close..."' || warn "Install inxi from the Debian repositories." ;;
+      sensors) have sensors && terminal bash -lc 'sensors; echo; read -r -p "Press Enter to close..."' || warn "No sensor utility found. Install lm-sensors and detect supported sensors." ;;
+      firmware) have fwupdmgr && terminal bash -lc 'fwupdmgr get-devices; echo; fwupdmgr get-updates; echo; read -r -p "Press Enter to close..."' || warn "fwupd is not installed." ;;
+      disks) have smartctl && terminal bash -lc 'sudo smartctl --scan-open; echo; lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS,MODEL; echo; read -r -p "Press Enter to close..."' || warn "smartmontools is not installed." ;;
+    esac
+    ;;
+  rescue)
+    choice="$(kdialog --title "Kinetix Rescue" --menu "Recovery actions can change system files. Read each confirmation carefully." \
+      list "List Timeshift snapshots" \
+      create "Create a system snapshot" \
+      restore "Start interactive snapshot restore" \
+      guide "Show boot-recovery guidance" \
+      cancel "Cancel")" || exit 0
+    case "$choice" in
+      list) have timeshift && terminal sudo timeshift --list || warn "Timeshift is not installed." ;;
+      create)
+        have timeshift || { warn "Timeshift is not installed."; exit 1; }
+        confirm "Create a Timeshift snapshot? A configured snapshot destination is required." || exit 0
+        if have pkexec; then pkexec timeshift --create --comments "Kinetix manual rescue point" --tags D
+        else terminal sudo timeshift --create --comments "Kinetix manual rescue point" --tags D
+        fi
+        ;;
+      restore)
+        have timeshift || { warn "Timeshift is not installed."; exit 1; }
+        confirm "Snapshot restore can overwrite system files and prevent booting. Back up personal data first. Continue to the interactive restore tool?" || exit 0
+        terminal sudo timeshift --restore
+        ;;
+      guide)
+        info "Boot recovery guide:\n\n1. Boot from a trusted Kinetix/Debian Live USB.\n2. Identify disks and partitions with lsblk -f.\n3. Back up important files before changing partitions.\n4. For a Timeshift restore, mount the installed system and use its configured snapshot storage.\n5. For bootloader repair, identify the correct EFI System Partition and installed root before using grub-install or update-grub.\n\nKinetix does not run automatic partition, filesystem or bootloader repair because the correct commands depend on your disk layout."
+        ;;
+    esac
+    ;;
+  *) warn "Unknown Kinetix application: $1"; exit 2 ;;
+esac
+
+        [[ "$query" =~ $query_re ]] || { warn "Search text contains unsupported characters."; exit 2; }
         terminal bash -lc 'apt-cache search -- "$1"; echo; read -r -p "Press Enter to continue..."' _ "$query"
         package="$(kdialog --title "Kinetix Store" --inputbox "Enter the exact Debian package name to install (review the search results first)." "")" || exit 0
         [[ "$package" =~ ^[a-z0-9][a-z0-9+.-]{0,127}$ ]] || { warn "That is not a valid Debian package name."; exit 2; }
