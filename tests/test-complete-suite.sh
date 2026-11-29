@@ -8,7 +8,7 @@ done
 for script in "$ROOT/scripts/kinetix-center" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-center" "$ROOT/scripts/kinetix-suite" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-suite" "$ROOT/scripts/kinetix-control-centre" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-control-centre"; do
   bash -n "$script"
 done
-grep -Fq "Choose a backup destination outside your home directory" "$ROOT/scripts/kinetix-suite"\nfor module in store settings update hardware rescue; do grep -Fq "  $module)" "$ROOT/scripts/kinetix-center" || { echo "Missing core app: $module" >&2; exit 1; }; done\ncmp -s "$ROOT/scripts/kinetix-center" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-center"\ngrep -Fq "Kinetix Rescue" "$ROOT/config/includes.chroot/usr/share/applications/kinetix-center.desktop"
+grep -Fq "Choose a backup destination outside your home directory" "$ROOT/scripts/kinetix-suite"
 cmp -s "$ROOT/scripts/kinetix-suite" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-suite"
 cmp -s "$ROOT/scripts/kinetix-control-centre" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-control-centre"
 for module in store drivers recovery backup gaming monitor appearance updates security terminal welcome cloud ai network developer pi power history; do

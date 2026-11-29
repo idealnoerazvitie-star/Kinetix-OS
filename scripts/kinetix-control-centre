@@ -13,13 +13,16 @@ run_admin() {
 while true; do
   choice="$(kdialog --title "Kinetix Control Centre" --menu "Manage your Debian-based Kinetix system" \
     suite "All Kinetix tools" \
-    store "Software Store" \
+    store "Kinetix Store" \
+    settings "Kinetix Settings" \
+    update "Kinetix Update" \
+    hardware "Kinetix Hardware" \
+    rescue "Kinetix Rescue" \
     drivers "Driver Center" \
     recovery "Recovery and backups" \
     gaming "Gaming Mode" \
     monitor "System Monitor" \
     appearance "Desktop appearance" \
-    updates "Update Manager" \
     security "Security Center / Firewall" \
     network-tools "Network diagnostics" \
     developer "Developer tools" \
@@ -29,8 +32,6 @@ while true; do
     power "Power profiles" \
     history "System configuration history" \
     system "System updates and package repair" \
-    power "Power profiles (performance / balanced / saver)" \
-    history "System configuration history and diffs" \
     hostname "Change device hostname" \
     timezone "Set time zone" \
     ssh "Enable or disable SSH remote access" \

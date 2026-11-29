@@ -44,6 +44,9 @@ jobs:
       - name: Test complete desktop suite
         run: bash tests/test-complete-suite.sh
 
+      - name: Test Phase I core applications
+        run: bash tests/test-phase-one-apps.sh
+
       - name: Build ISO and run QEMU boot smoke test
         shell: bash
         run: |

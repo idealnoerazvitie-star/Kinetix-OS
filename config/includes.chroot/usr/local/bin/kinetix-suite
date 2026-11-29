@@ -8,7 +8,7 @@ Kinetix OS feature suite
 Usage: kinetix-suite <module>
 
 Modules:
-  menu store drivers recovery backup gaming monitor appearance updates
+  menu store settings update hardware rescue drivers recovery backup gaming monitor appearance updates
   security terminal welcome cloud ai network developer pi power history
   backup-run <destination>
 EOF
@@ -26,9 +26,9 @@ case "${1:-menu}" in
   menu)
     choice="$(kdialog --title "$APP" --menu "Choose a Kinetix tool" \
       store "Kinetix Store" settings "Kinetix Settings" update "Kinetix Update" hardware "Kinetix Hardware" rescue "Kinetix Rescue" drivers "Driver Center" recovery "Recovery Manager" backup "Back up personal files" gaming "Gaming Mode" monitor "System Monitor" appearance "Appearance" updates "Update Manager" security "Security Center" terminal "Terminal" welcome "Welcome / setup" cloud "Cloud sync (rclone)" ai "Local AI assistant" network "Network diagnostics" developer "Developer tools" pi "Raspberry Pi tools" power "Power profiles" history "Configuration history")" || exit 0
-    exec kinetix-suite "$choice"
+    case "$choice" in store|settings|update|hardware|rescue) exec kinetix-center "$choice" ;; *) exec kinetix-suite "$choice" ;; esac
     ;;
-  store)
+  store-legacy)
     if have plasma-discover; then exec plasma-discover; elif have discover; then exec discover; else warn "KDE Discover is unavailable. Install it with: sudo apt install discover"; fi
     ;;
   drivers)
