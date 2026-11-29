@@ -74,6 +74,7 @@ jobs:
                 live-build debootstrap xorriso squashfs-tools \
                 qemu-system-x86 qemu-utils socat procps python3-pil \
                 tesseract-ocr ca-certificates file
+              bash tests/test-package-dependencies.sh
               mkdir -p dist
               ./scripts/build-iso.sh 2>&1 | tee dist/iso-build.log
               ISO="$(find . -maxdepth 2 -type f -name "*.iso" -not -path "./dist/*" -print -quit)"
