@@ -25,6 +25,8 @@ if command -v rustc >/dev/null 2>&1; then
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' EXIT
   rustc --edition=2021 -D warnings "$RUST" -o "$tmp/kinetix-native"
+  rustc --edition=2021 --test -D warnings "$RUST" -o "$tmp/kinetix-native-tests"
+  "$tmp/kinetix-native-tests"
   help_output="$("$tmp/kinetix-native" --help)"
   report_output="$("$tmp/kinetix-native" report)"
   grep -Fq 'kinetix-native report' <<<"$help_output"

@@ -91,16 +91,19 @@ fn apply_theme(mode: &str) -> Result<(), String> {
         fs::copy(&path, &backup).map_err(|e| format!("Cannot back up kdeglobals: {e}"))?;
         println!("Backup: {}", backup.display());
     }
-    let mut updated = set_ini_value(&original, "General", "ColorScheme", scheme);
+    let applied = matches!(Command::new("plasma-apply-colorscheme").arg(scheme).status(), Ok(s) if s.success());
+    let current = fs::read_to_string(&path).unwrap_or(original);
+    let mut updated = set_ini_value(&current, "General", "ColorScheme", scheme);
     updated = set_ini_value(&updated, "General", "AccentColor", accent);
     updated = set_ini_value(&updated, "General", "Name", "Kinetix");
     updated = set_ini_value(&updated, "Icons", "Theme", "Papirus");
     let tmp = path.with_extension("kdeglobals.kinetix-tmp");
     fs::write(&tmp, updated).map_err(|e| format!("Cannot write temporary config: {e}"))?;
     fs::rename(&tmp, &path).map_err(|e| format!("Cannot replace KDE config: {e}"))?;
-    match Command::new("plasma-apply-colorscheme").arg(scheme).status() {
-        Ok(s) if s.success() => println!("Applied {scheme} with Kinetix accent {accent}."),
-        _ => println!("Saved {scheme} to KDE config. Re-login or restart Plasma if the change is not visible."),
+    if applied {
+        println!("Applied {scheme} with Kinetix accent {accent}.");
+    } else {
+        println!("Saved {scheme} to KDE config. Re-login or restart Plasma if the change is not visible.");
     }
     Ok(())
 }
@@ -116,4 +119,24 @@ fn main() -> ExitCode {
         _ => { usage(); Err("Unknown command".into()) },
     };
     match result { Ok(()) => ExitCode::SUCCESS, Err(e) => { eprintln!("kinetix-native: {e}"); ExitCode::from(2) } }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::set_ini_value;
+
+    #[test]
+    fn updates_existing_key_in_requested_section() {
+        let input = "[General]\\nName=Old\\nColorScheme=BreezeLight\\n[Icons]\\nTheme=Oxygen\\n";
+        let output = set_ini_value(input, "General", "ColorScheme", "BreezeDark");
+        assert!(output.contains("ColorScheme=BreezeDark"));
+        assert!(output.contains("[Icons]\\nTheme=Oxygen"));
+        assert!(!output.contains("ColorScheme=BreezeLight"));
+    }
+
+    #[test]
+    fn adds_missing_section_and_key() {
+        let output = set_ini_value("[General]\\nName=Kinetix\\n", "Icons", "Theme", "Papirus");
+        assert!(output.contains("[Icons]\\nTheme=Papirus"));
+    }
 }
