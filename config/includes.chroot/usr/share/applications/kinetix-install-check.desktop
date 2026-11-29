@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Kinetix Install Readiness
+Name[ru]=Проверка готовности к установке Kinetix
+Comment=Read-only hardware and installation readiness report
+Comment[ru]=Проверка оборудования перед установкой без изменения системы
+Exec=kinetix-install-check --gui
+Icon=dialog-information
+Terminal=false
+Categories=System;Settings;
