@@ -43,19 +43,13 @@ while true; do
     pi-interfaces "Enable Raspberry Pi hardware interfaces" \
     software "Install optional software bundles" \
     imager "Prepare a Raspberry Pi SD card / USB drive" \
-    settings "Open KDE System Settings" \
     quit "Close")" || exit 0
   case "$choice" in
     suite) kinetix-suite menu ;;
-    store|settings|update|hardware|rescue) kinetix-center "$choice" ;;\n    drivers|recovery|gaming|monitor|appearance|security|cloud|ai|welcome|power|history) kinetix-suite "$choice" ;;
+    store|settings|update|hardware|rescue) kinetix-center "$choice" ;;
+    drivers|recovery|gaming|monitor|appearance|security|cloud|ai|welcome|power|history) kinetix-suite "$choice" ;;
     network-tools) kinetix-suite network ;;
     developer) kinetix-suite developer ;;
-    power)
-      command -v kinetix-power-profile >/dev/null && kinetix-power-profile menu || kdialog --sorry "Power profiles are unavailable on this hardware."
-      ;;
-    history)
-      command -v kinetix-config-history >/dev/null && kinetix-config-history menu || kdialog --sorry "Configuration history tools are not installed."
-      ;;
     system)
       action="$(kdialog --title "System maintenance" --menu "Choose an operation" update "Install system updates" repair "Repair interrupted package installation" cancel "Cancel")" || continue
       case "$action" in update) run_admin system-update || kdialog --sorry "System update failed. Check the terminal or package logs.";; repair) run_admin repair-packages || kdialog --sorry "Package repair failed.";; esac
@@ -84,7 +78,6 @@ while true; do
       konsole -e bash -lc "sudo kinetix-bundle '$bundle'; read -r -p 'Press Enter to close...'"
       ;;
     imager) command -v kinetix-imager >/dev/null && kinetix-imager || xdg-open https://www.raspberrypi.com/software/ ;;
-    settings) kinetix-center settings ;;
     quit) exit 0 ;;
   esac
 done
