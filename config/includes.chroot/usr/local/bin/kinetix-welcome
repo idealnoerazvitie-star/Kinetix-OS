@@ -2,9 +2,9 @@
 set -Eeuo pipefail
 APP="Kinetix Welcome"
 usage(){ echo "Usage: kinetix-welcome [--first-run | --help]"; }
-case "\${1:-}" in --help|-h) usage; exit 0;; --first-run|"") ;; *) usage >&2; exit 2;; esac
+case "${1:-}" in --help|-h) usage; exit 0;; --first-run|"") ;; *) usage >&2; exit 2;; esac
 command -v kdialog >/dev/null 2>&1 || { echo "KDialog is required." >&2; exit 1; }
-if [[ "\${1:-}" == "--first-run" ]]; then
+if [[ "${1:-}" == "--first-run" ]]; then
   kdialog --title "$APP" --msgbox "Welcome to Kinetix OS!\n\nThis short guide helps you personalize your desktop and find optional software. You can skip any step and reopen it later from Kinetix Control Centre."
 fi
 while true; do

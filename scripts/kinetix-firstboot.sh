@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-USER_HOME="\${HOME:?HOME must be set for the logged-in user}"
-CONFIG_HOME="\${XDG_CONFIG_HOME:-$USER_HOME/.config}"
+USER_HOME="${HOME:?HOME must be set for the logged-in user}"
+CONFIG_HOME="${XDG_CONFIG_HOME:-$USER_HOME/.config}"
 STATE_DIR="$CONFIG_HOME/kinetix"
 STATE_FILE="$STATE_DIR/firstboot.done"
 ALIAS_FILE="$USER_HOME/.bashrc"

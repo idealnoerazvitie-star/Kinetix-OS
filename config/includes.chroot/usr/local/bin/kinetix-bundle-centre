@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 APP="Kinetix Software Centre"
-CONFIG_FILE="\${KINETIX_BUNDLES_FILE:-/usr/share/kinetix/app-bundles.yaml}"
-SCRIPT_DIR="$(cd -- "$(dirname -- "\${BASH_SOURCE[0]}")" && pwd)"
+CONFIG_FILE="${KINETIX_BUNDLES_FILE:-/usr/share/kinetix/app-bundles.yaml}"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 if [[ ! -r "$CONFIG_FILE" && -r "$SCRIPT_DIR/../config/app-bundles.yaml" ]]; then CONFIG_FILE="$SCRIPT_DIR/../config/app-bundles.yaml"; fi
 usage(){ echo "Usage: kinetix-bundle-centre [--list | --preview BUNDLE | --help]"; }
 [[ -r "$CONFIG_FILE" ]] || { echo "Bundle configuration not found: $CONFIG_FILE" >&2; exit 1; }
 command -v python3 >/dev/null 2>&1 || { echo "python3 is required." >&2; exit 1; }
-case "\${1:-}" in
+case "${1:-}" in
   --help|-h) usage; exit 0 ;;
   --list)
     python3 - "$CONFIG_FILE" <<'PY'
@@ -20,7 +20,7 @@ for name,item in (data.get("bundles") or {}).items():
 PY
     exit 0 ;;
   --preview)
-    [[ -n "\${2:-}" ]] || { usage >&2; exit 2; }
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
     exec kinetix-bundle --dry-run "$2"
     ;;
   "") ;;
@@ -43,12 +43,12 @@ PY
 )"
 mapfile -t lines <<< "$records"
 menu_args=()
-for line in "\${lines[@]}"; do
+for line in "${lines[@]}"; do
   IFS=$'\t' read -r name description apt_count flatpak_count <<< "$line"
   menu_args+=("$name" "$description  [APT: $apt_count | Flatpak: $flatpak_count]")
 done
-(("\${#menu_args[@]}" > 0)) || { kdialog --error "No valid software bundles were found."; exit 1; }
-bundle="$(kdialog --title "$APP" --menu "Choose a bundle to inspect. Nothing is installed until you confirm." "\${menu_args[@]}")" || exit 0
+(("${#menu_args[@]}" > 0)) || { kdialog --error "No valid software bundles were found."; exit 1; }
+bundle="$(kdialog --title "$APP" --menu "Choose a bundle to inspect. Nothing is installed until you confirm." "${menu_args[@]}")" || exit 0
 [[ "$bundle" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { kdialog --error "Invalid bundle selection."; exit 2; }
 preview="$(mktemp)"
 trap 'rm -f "$preview"' EXIT
