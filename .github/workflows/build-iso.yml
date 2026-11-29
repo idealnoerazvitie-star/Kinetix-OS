@@ -59,6 +59,9 @@ jobs:
       - name: Test Phase V installation readiness
         run: bash tests/test-phase-five-install-readiness.sh
 
+      - name: Test Phase VI software metadata and accessibility
+        run: bash tests/test-phase-six-metadata.sh
+
       - name: Build ISO and run QEMU boot smoke test
         shell: bash
         run: |
