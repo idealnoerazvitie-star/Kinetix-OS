@@ -72,7 +72,7 @@ jobs:
               apt-get update
               apt-get install -y --no-install-recommends \
                 live-build debootstrap xorriso squashfs-tools \
-                qemu-system-x86 qemu-utils socat procps python3-pil \
+                qemu-system-x86 qemu-utils socat procps python3-pil python3-yaml \
                 tesseract-ocr ca-certificates file
               bash tests/test-package-dependencies.sh
               mkdir -p dist
