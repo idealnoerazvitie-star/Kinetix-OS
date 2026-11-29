@@ -50,6 +50,8 @@ jobs:
         run: bash tests/test-install-bundle.sh
       - name: Test ISO helper scripts
         run: bash tests/test-iso-scripts.sh
+      - name: Validate default desktop shortcuts
+        run: bash tests/test-desktop-shortcuts.sh
       - name: Test Phase I core applications
         run: bash tests/test-phase-one-apps.sh
       - name: Test Phase II media and connectivity
