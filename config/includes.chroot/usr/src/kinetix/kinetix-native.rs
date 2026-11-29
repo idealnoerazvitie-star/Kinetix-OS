@@ -127,16 +127,16 @@ mod tests {
 
     #[test]
     fn updates_existing_key_in_requested_section() {
-        let input = "[General]\\nName=Old\\nColorScheme=BreezeLight\\n[Icons]\\nTheme=Oxygen\\n";
+        let input = "[General]\nName=Old\nColorScheme=BreezeLight\n[Icons]\nTheme=Oxygen\n";
         let output = set_ini_value(input, "General", "ColorScheme", "BreezeDark");
         assert!(output.contains("ColorScheme=BreezeDark"));
-        assert!(output.contains("[Icons]\\nTheme=Oxygen"));
+        assert!(output.contains("[Icons]\nTheme=Oxygen"));
         assert!(!output.contains("ColorScheme=BreezeLight"));
     }
 
     #[test]
     fn adds_missing_section_and_key() {
-        let output = set_ini_value("[General]\\nName=Kinetix\\n", "Icons", "Theme", "Papirus");
-        assert!(output.contains("[Icons]\\nTheme=Papirus"));
+        let output = set_ini_value("[General]\nName=Kinetix\n", "Icons", "Theme", "Papirus");
+        assert!(output.contains("[Icons]\nTheme=Papirus"));
     }
 }
