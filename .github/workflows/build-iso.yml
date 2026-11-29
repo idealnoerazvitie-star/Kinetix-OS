@@ -44,6 +44,14 @@ jobs:
         run: bash tests/test-performance-config.sh
       - name: Test complete desktop suite
         run: bash tests/test-complete-suite.sh
+      - name: Test first-login setup
+        run: bash tests/test-firstboot.sh
+      - name: Test software bundle installer
+        run: bash tests/test-install-bundle.sh
+      - name: Test ISO helper scripts
+        run: bash tests/test-iso-scripts.sh
+      - name: Validate default desktop shortcuts
+        run: bash tests/test-desktop-shortcuts.sh
       - name: Test Phase I core applications
         run: bash tests/test-phase-one-apps.sh
       - name: Test Phase II media and connectivity
@@ -69,13 +77,20 @@ jobs:
             debian:trixie \
             bash -Eeuo pipefail -c '
               export DEBIAN_FRONTEND=noninteractive
+              dpkg --add-architecture i386
+              if [[ -f /etc/apt/sources.list.d/debian.sources ]]; then
+                sed -i "s/^Components: main$/Components: main contrib non-free non-free-firmware/" /etc/apt/sources.list.d/debian.sources
+              fi
               apt-get update
               apt-get install -y --no-install-recommends \
                 live-build debootstrap xorriso squashfs-tools \
-                qemu-system-x86 qemu-utils socat procps python3-pil \
-                tesseract-ocr ca-certificates file
+                qemu-system-x86 qemu-utils socat procps python3-pil python3-yaml \
+                tesseract-ocr ca-certificates file desktop-file-utils
+              bash tests/test-package-dependencies.sh
+              find config/includes.chroot -type f -name '*.desktop' -print0 | xargs -0 -r desktop-file-validate
               mkdir -p dist
               ./scripts/build-iso.sh 2>&1 | tee dist/iso-build.log
+              bash scripts/verify-chroot.sh chroot
               ISO="$(find . -maxdepth 2 -type f -name "*.iso" -not -path "./dist/*" -print -quit)"
               if [[ -z "$ISO" ]]; then
                 echo "::error::live-build completed but no ISO was produced."
