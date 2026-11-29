@@ -48,6 +48,10 @@ Kinetix Install Readiness provides a read-only pre-installation inventory of arc
 
 Kinetix Software Centre displays package sources, licence notices and a read-only APT download estimate generated from local Debian package indexes. Flatpak sizes are identified separately and are not mixed into the APT estimate. The Control Centre includes accessibility, printer and scanner shortcuts; CUPS, Simple Scan and SANE network scanning support are included in the image. See [the Phase VI guide](docs/phase-six-software-metadata-accessibility.md).
 
+## Release readiness (Phase VII)
+
+The release workflow builds the amd64 ISO, performs a QEMU boot smoke test, generates an SPDX 2.3 inventory of installed Debian packages, writes a SHA-256 manifest and verifies the manifest and SBOM before the build artifact is uploaded. Tagged releases are gated on a successful build-and-boot job. If repository secrets `RELEASE_GPG_PRIVATE_KEY` and (when needed) `RELEASE_GPG_PASSPHRASE` are configured, the workflow also creates a detached GPG signature for `SHA256SUMS`. Without a signing key, the release is explicitly unsigned; checksums alone are not publisher signatures. See [the Phase VII guide](docs/phase-seven-release-readiness.md).
+
 ## Kinetix Core Applications (Phase I)
 
 The core application centre adds **Kinetix Store**, **Settings**, **Update**, **Hardware** and **Rescue**. Open them from Kinetix Control Centre or run `kinetix-center menu`. Store uses KDE Discover and Debian APT repositories; Settings opens KDE configuration modules; Update runs explicit APT operations; Hardware provides read-only device diagnostics; Rescue provides Timeshift snapshot controls and recovery guidance. See [the Phase I guide](docs/phase-one-core-apps.md).
