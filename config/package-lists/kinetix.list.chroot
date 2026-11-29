@@ -66,6 +66,10 @@ pipewire-audio
 wireplumber
 cups
 system-config-printer
+simple-scan
+sane-utils
+sane-airscan
+ipp-usb
 firmware-linux
 firmware-linux-nonfree
 firmware-misc-nonfree
