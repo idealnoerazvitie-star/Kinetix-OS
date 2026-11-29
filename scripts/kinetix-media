@@ -86,4 +86,4 @@ local_ai(){
  start) confirm "Start local Ollama service? It may listen locally for API requests." || return 0; root systemctl enable --now ollama;;
  esac
 }
-case "\${1:-menu}" in gaming) gaming;; studio) studio;; connect) connect;; sync|cloud) sync_files;; ai) local_ai;; --help|-h|help) echo "Usage: kinetix-media {gaming|studio|connect|sync|ai}";; *) warn "Unknown module: \${1:-}"; exit 2;; esac
+case "${1:-menu}" in gaming) gaming;; studio) studio;; connect) connect;; sync|cloud) sync_files;; ai) local_ai;; --help|-h|help) echo "Usage: kinetix-media {gaming|studio|connect|sync|ai}";; *) warn "Unknown module: ${1:-}"; exit 2;; esac
