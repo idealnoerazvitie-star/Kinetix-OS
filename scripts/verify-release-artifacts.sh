@@ -11,9 +11,14 @@ SBOM="$(realpath "$3")"
 for file in "$ISO" "$SUMS" "$SBOM"; do
   [[ -s "$file" ]] || { echo "Required release artifact is missing or empty: $file" >&2; exit 1; }
 done
+ISO_NAME="$(basename -- "$ISO")"
+if ! grep -Fq "  $ISO_NAME" "$SUMS"; then
+  echo "Checksum manifest does not contain the requested ISO: $ISO_NAME" >&2
+  exit 1
+fi
 (
   cd -- "$(dirname -- "$SUMS")"
-  sha256sum --check --status "$(basename -- "$SUMS")"
+  sha256sum --check "$(basename -- "$SUMS")"
 )
 python3 - "$SBOM" <<'PY'
 import json
