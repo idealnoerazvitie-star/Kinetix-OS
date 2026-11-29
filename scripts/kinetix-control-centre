@@ -50,7 +50,8 @@ while true; do
   case "$choice" in
     suite) kinetix-suite menu ;;
     store|settings|update|hardware|rescue) kinetix-center "$choice" ;;
-    gaming|studio|connect|sync|ai|cloud) kinetix-media "$choice" ;;\n    drivers|recovery|monitor|appearance|security|welcome|power|history) kinetix-suite "$choice" ;;
+    gaming|studio|connect|sync|ai|cloud) kinetix-media "$choice" ;;
+    drivers|recovery|monitor|appearance|security|welcome|power|history) kinetix-suite "$choice" ;;
     network-tools) kinetix-suite network ;;
     developer) kinetix-suite developer ;;
     system)
