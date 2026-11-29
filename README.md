@@ -40,7 +40,11 @@ On first graphical login, Kinetix Welcome offers optional desktop personalizatio
 
 **Kinetix Software Centre** presents the existing software bundles, shows a package preview, and asks before installing anything. Debian packages use configured APT repositories; Flathub is used only for bundles that explicitly include Flatpak apps. Nothing is installed automatically during first login. See [the Phase IV guide](docs/phase-four-onboarding-software-centre.md).
 
-## Installation readiness (Phase V)\n\nKinetix Install Readiness provides a read-only pre-installation inventory of architecture, CPU, memory, boot mode, Secure Boot status, graphics/network devices and storage. Open it from the application menu or Control Centre, or run `kinetix-install-check --report ~/kinetix-install-readiness.txt`. It does not partition disks, install software, change firmware settings or launch the installer. The existing Debian Live installer remains responsible for installation; always test the live session and back up data first. See [the Phase V guide](docs/phase-five-install-readiness.md).\n\n## Kinetix Core Applications (Phase I)
+## Installation readiness (Phase V)
+
+Kinetix Install Readiness provides a read-only pre-installation inventory of architecture, CPU, memory, boot mode, Secure Boot status, graphics/network devices and storage. Open it from the application menu or Control Centre, or run `kinetix-install-check --report ~/kinetix-install-readiness.txt`. It does not partition disks, install software, change firmware settings or launch the installer. The existing Debian Live installer remains responsible for installation; always test the live session and back up data first. See [the Phase V guide](docs/phase-five-install-readiness.md).
+
+## Kinetix Core Applications (Phase I)
 
 The core application centre adds **Kinetix Store**, **Settings**, **Update**, **Hardware** and **Rescue**. Open them from Kinetix Control Centre or run `kinetix-center menu`. Store uses KDE Discover and Debian APT repositories; Settings opens KDE configuration modules; Update runs explicit APT operations; Hardware provides read-only device diagnostics; Rescue provides Timeshift snapshot controls and recovery guidance. See [the Phase I guide](docs/phase-one-core-apps.md).
 
