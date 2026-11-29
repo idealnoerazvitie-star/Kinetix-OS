@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Read-only compatibility and installation readiness report for Kinetix OS.
+set -uo pipefail
+APP="Kinetix Install Readiness"
+MODE=check
+REPORT=""
+usage() {
+  cat <<'EOF'
+Kinetix installation readiness checker (read-only)
+Usage:
+  kinetix-install-check [--check]
+  kinetix-install-check --report FILE
+  kinetix-install-check --gui
+  kinetix-install-check --help
+
+This tool inventories the current computer. It does not partition disks,
+install packages, change firmware settings, or certify hardware support.
+EOF
+}
+while (($#)); do
+  case "$1" in
+    --check) MODE=check ;;
+    --gui) MODE=gui ;;
+    --report) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; MODE=report; REPORT="$2"; shift ;;
+    --help|-h) usage; exit 0 ;;
+    *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
+  esac
+  shift
+done
+TMP="$(mktemp)"
+trap 'rm -f "$TMP"' EXIT
+{
+  echo "Kinetix OS — Installation readiness report"
+  echo "Generated: $(date -Is 2>/dev/null || date)"
+  echo
+  echo "== Operating system and architecture =="
+  if [[ -r /etc/os-release ]]; then . /etc/os-release; printf 'Current OS: %s\n' "${PRETTY_NAME:-unknown}"; else echo "Current OS: unknown"; fi
+  ARCH="$(dpkg --print-architecture 2>/dev/null || uname -m)"
+  printf 'Architecture: %s\n' "$ARCH"
+  case "$ARCH" in
+    amd64|x86_64) echo "Kinetix target: primary amd64 image" ;;
+    arm64|aarch64) echo "NOTICE: ARM64 image is experimental; verify device-specific boot support." ;;
+    *) echo "WARNING: this architecture is not a published Kinetix target." ;;
+  esac
+  echo
+  echo "== CPU and memory =="
+  if command -v lscpu >/dev/null 2>&1; then lscpu | grep -E '^(Architecture|CPU\(s\)|Model name|Virtualization):' || true; else uname -m; fi
+  if command -v free >/dev/null 2>&1; then free -h | awk 'NR==1 || NR==2'; fi
+  MEM_KB="$(awk '/MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)"
+  if [[ "$MEM_KB" =~ ^[0-9]+$ ]] && (( MEM_KB > 0 && MEM_KB < 4*1024*1024 )); then
+    echo "WARNING: less than 4 GiB RAM detected; the desktop installer may be slow or fail."
+  elif [[ "$MEM_KB" =~ ^[0-9]+$ ]] && (( MEM_KB >= 4*1024*1024 && MEM_KB < 8*1024*1024 )); then
+    echo "NOTICE: 4–8 GiB RAM detected; 8 GiB or more is recommended."
+  else
+    echo "Memory check: no low-memory warning detected (not a guarantee of performance)."
+  fi
+  echo
+  echo "== Firmware and boot mode =="
+  if [[ -d /sys/firmware/efi ]]; then echo "Boot mode: UEFI"; else echo "Boot mode: Legacy BIOS or firmware mode unavailable"; fi
+  if command -v mokutil >/dev/null 2>&1; then mokutil --sb-state 2>&1 || true; else echo "Secure Boot: status unavailable (mokutil not installed)."; fi
+  echo
+  echo "== Graphics and devices =="
+  if command -v lspci >/dev/null 2>&1; then lspci -nn | grep -Ei 'VGA|3D|Display|Network|Ethernet' || echo "No matching PCI devices reported."; else echo "PCI inventory unavailable (install pciutils)."; fi
+  echo
+  echo "== Network =="
+  if command -v nmcli >/dev/null 2>&1; then nmcli -t -f DEVICE,TYPE,STATE device status 2>&1 || true; else echo "NetworkManager inventory unavailable."; fi
+  echo
+  echo "== Storage devices (inventory only) =="
+  if command -v lsblk >/dev/null 2>&1; then lsblk -o NAME,SIZE,TYPE,TRAN,MOUNTPOINTS,MODEL 2>&1 || true; else echo "Block-device inventory unavailable (install util-linux)."; fi
+  echo
+  echo "== Readiness notes =="
+  echo "- This report describes the computer running the checker, not a selected installation target."
+  echo "- Disk capacity, partition layout, encryption and data loss risk must be reviewed in the installer."
+  echo "- Back up important files and disconnect drives that are not installation targets."
+  echo "- Try the live desktop and test graphics, Wi-Fi, Bluetooth, audio and suspend before installing."
+  echo "- Secure Boot and device compatibility vary; do not change firmware settings solely because a warning appears here."
+  echo "- QEMU success does not certify physical hardware. Raspberry Pi and generic ARM64 support remain experimental."
+  echo "- This utility is read-only. It does not launch the installer or make system changes."
+} > "$TMP"
+case "$MODE" in
+  check) cat "$TMP" ;;
+  report)
+    [[ -n "$REPORT" ]] || { echo "Report path is required." >&2; exit 2; }
+    mkdir -p "$(dirname -- "$REPORT")"
+    install -m 600 "$TMP" "$REPORT"
+    printf 'Read-only report saved to %s\n' "$REPORT"
+    ;;
+  gui)
+    if command -v kdialog >/dev/null 2>&1 && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+      kdialog --title "$APP" --textbox "$TMP" 820 620
+    else
+      cat "$TMP"
+    fi
+    ;;
+esac
