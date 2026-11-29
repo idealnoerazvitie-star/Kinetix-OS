@@ -6,19 +6,13 @@ APT repository signature verification is explicitly enabled. This makes the
 installed package manager and KDE Discover usable immediately after network
 connection, while retaining Debian's signed repository checks.
 
-The image build validates the package list for duplicate or malformed Debian
-package names. The actual live-build stage remains the authoritative check
-that every requested package exists for the selected Debian suite and
-architecture: a missing package must fail the image build rather than be
-silently omitted.
+The source checks validate the package list for duplicate or malformed Debian package names. A separate dependency-resolution check uses Debian APT metadata. Neither check creates an image; a manual live-build run remains necessary to validate the complete image.
 
 ## Validation levels
 
-- Static tests validate scripts, package-list structure, metadata and desktop
-  entry wiring.
-- The ISO build validates package availability and image creation.
-- QEMU smoke testing validates that the image boots to a recognizable login
-  console.
+- Static CI validates source files, package metadata, shell scripts and regression tests.
+- A dependency-resolution job checks package availability against Debian Trixie APT metadata.
+- No automated ISO build or QEMU boot test is performed.
 - Physical hardware testing is still required for graphics acceleration,
   Wi-Fi, Bluetooth, audio, suspend/resume, printers, scanners and firmware.
 - Installer testing must be performed against a disposable virtual disk before
