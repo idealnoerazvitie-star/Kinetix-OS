@@ -60,7 +60,10 @@ while true; do
     drivers|recovery|monitor|security|power|history) kinetix-suite "$choice" ;;
     welcome) kinetix-welcome ;;
     bundle-centre) kinetix-bundle-centre ;;
-    install-check) kinetix-install-check --gui ;;\n    accessibility) systemsettings kcm_access || kdialog --msgbox "Use System Settings → Accessibility. Orca and Onboard are available in the accessibility bundle." ;;\n    printers) if command -v system-config-printer >/dev/null 2>&1; then system-config-printer; else xdg-open http://localhost:631 || kdialog --sorry "CUPS printer setup is unavailable."; fi ;;\n    scanner) if command -v simple-scan >/dev/null 2>&1; then simple-scan; else kdialog --msgbox "Install Simple Scan and SANE tools from Kinetix Software Centre to use a scanner."; fi ;;
+    install-check) kinetix-install-check --gui ;;
+    accessibility) systemsettings kcm_access || kdialog --msgbox "Use System Settings → Accessibility. Orca and Onboard are available in the accessibility bundle." ;;
+    printers) if command -v system-config-printer >/dev/null 2>&1; then system-config-printer; else xdg-open http://localhost:631 || kdialog --sorry "CUPS printer setup is unavailable."; fi ;;
+    scanner) if command -v simple-scan >/dev/null 2>&1; then simple-scan; else kdialog --msgbox "Install Simple Scan and SANE tools from Kinetix Software Centre to use a scanner."; fi ;;
     appearance) kinetix-appearance ;;
     system-report) kinetix-system ;;
     network-tools) kinetix-suite network ;;
