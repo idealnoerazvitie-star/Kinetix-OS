@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Kinetix Welcome
+Name[ru]=Добро пожаловать в Kinetix
+Comment=Personalize your desktop and discover optional software
+Comment[ru]=Настройка рабочего стола и выбор программ
+Exec=kinetix-welcome
+Icon=preferences-desktop-theme
+Terminal=false
+Categories=System;Settings;

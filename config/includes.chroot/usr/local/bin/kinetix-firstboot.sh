@@ -36,9 +36,11 @@ alias search='grep -R --color=auto'
 EOF
 fi
 
-# First-login wizard is optional; a missing GUI must never block login.
-if command -v kdialog >/dev/null 2>&1 && command -v kinetix-control-centre >/dev/null 2>&1; then
-  if kdialog --title "Welcome to Kinetix OS" --yesno "Welcome! Would you like to configure your hostname, time zone, network, SSH and hardware now? You can reopen Kinetix Control Centre from the application menu at any time."; then
+# The optional GUI must never block login or run in a headless session.
+if command -v kdialog >/dev/null 2>&1 && command -v kinetix-welcome >/dev/null 2>&1; then
+  kinetix-welcome --first-run || true
+elif command -v kdialog >/dev/null 2>&1 && command -v kinetix-control-centre >/dev/null 2>&1; then
+  if kdialog --title "Welcome to Kinetix OS" --yesno "Welcome! Would you like to open Kinetix Control Centre now?"; then
     kinetix-control-centre || true
   fi
 fi

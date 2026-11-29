@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Kinetix Software Centre
+Name[ru]=Центр программ Kinetix
+Comment=Browse optional software bundles and preview installations
+Comment[ru]=Просмотр наборов программ и предварительный просмотр установки
+Exec=kinetix-bundle-centre
+Icon=system-software-install
+Terminal=false
+Categories=System;Settings;
