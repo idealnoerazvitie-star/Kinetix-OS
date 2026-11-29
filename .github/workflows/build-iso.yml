@@ -89,7 +89,7 @@ jobs:
               SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
               export SOURCE_DATE_EPOCH
               python3 scripts/generate-sbom.py "$STATUS_FILE" dist/SBOM.spdx.json
-              sha256sum dist/Kinetix-OS-amd64.iso > dist/SHA256SUMS
+              (cd dist && sha256sum Kinetix-OS-amd64.iso > SHA256SUMS)
               file dist/Kinetix-OS-amd64.iso | tee dist/iso-file-type.txt
               bash scripts/verify-release-artifacts.sh dist/Kinetix-OS-amd64.iso dist/SHA256SUMS dist/SBOM.spdx.json
               bash scripts/verify-iso.sh dist/Kinetix-OS-amd64.iso
