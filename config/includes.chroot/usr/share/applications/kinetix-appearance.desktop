@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Kinetix Appearance
+Name[ru]=Оформление Kinetix
+Comment=Choose Kinetix desktop themes and wallpapers
+Comment[ru]=Выбор тем и обоев рабочего стола Kinetix
+Exec=kinetix-appearance
+Icon=preferences-desktop-theme
+Terminal=false
+Categories=Settings;DesktopSettings;

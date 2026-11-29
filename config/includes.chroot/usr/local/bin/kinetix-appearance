@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+APP="Kinetix Appearance"
+have(){ command -v "$1" >/dev/null 2>&1; }
+warn(){ if have kdialog; then kdialog --title "$APP" --sorry "$1"; else printf 'Error: %s\n' "$1" >&2; fi; }
+if ! have kinetix-native; then warn "Kinetix native tools are not installed. Reinstall the Kinetix OS system tools package."; exit 1; fi
+if ! have kdialog; then
+  echo "Kinetix Appearance"
+  echo "Usage: kinetix-appearance {dark|light|wallpaper|status}"
+  exit 0
+fi
+choice="${1:-}"
+if [[ -z "$choice" ]]; then
+  choice="$(kdialog --title "$APP" --menu "Personalize the KDE desktop" \
+    dark "Kinetix Dark — midnight blue accent" \
+    light "Kinetix Light — blue accent" \
+    wallpaper "Choose a desktop wallpaper" \
+    status "Show current appearance" \
+    cancel "Cancel")" || exit 0
+fi
+case "$choice" in
+  dark|light)
+    kinetix-native theme apply "$choice" || { warn "Could not apply the selected theme."; exit 1; }
+    have notify-send && notify-send "Kinetix Appearance" "The $choice theme has been selected." || true
+    ;;
+  wallpaper) exec kinetix-wallpaper ;;
+  status) konsole -e kinetix-native theme status ;;
+  --help|-h|help) echo "Usage: kinetix-appearance {dark|light|wallpaper|status}" ;;
+  *) warn "Unknown appearance option: $choice"; exit 2 ;;
+esac

@@ -11,7 +11,7 @@ on:
       - "tests/**"
       - ".github/workflows/build-iso.yml"
   pull_request:
-    branches: ["main"]
+    branches: ["main", "feature/phase-two-media-gaming-connect"]
     paths:
       - "auto/**"
       - "config/**"
@@ -49,6 +49,9 @@ jobs:
 
       - name: Test Phase II media and connectivity
         run: bash tests/test-phase-two-media.sh
+
+      - name: Test Phase III native desktop tools
+        run: bash tests/test-phase-three-native.sh
 
       - name: Build ISO and run QEMU boot smoke test
         shell: bash
