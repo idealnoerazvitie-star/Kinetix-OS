@@ -50,6 +50,16 @@ Productivity, internet, creative work, multimedia, developer tools, maker/electr
 
 The gaming bundle installs launchers, emulators and open-source games. Commercial games such as GTA require a valid user-owned copy and are not bundled. Compatibility depends on game version, GPU driver and Proton/Wine version.
 
+## Source, licence and download metadata
+
+Kinetix Software Centre shows whether a bundle uses Debian Trixie APT, Flathub, or both. The APT download estimate is produced with `apt-get --print-uris` using the local package indexes and resolver-selected dependencies; it does not download or install packages. Flatpak downloads are counted separately and are not included in the APT total. Licences vary by package: inspect `/usr/share/doc/<package>/copyright` and upstream app metadata rather than assuming a single licence for a bundle.
+
+Run `kinetix-bundle-metadata productivity` to view the same information in a terminal.
+
+## Accessibility and printers/scanners
+
+Kinetix Control Centre links to KDE accessibility settings, printer administration and Simple Scan. The image includes CUPS, system-config-printer, Simple Scan, SANE utilities, SANE AirScan and IPP-over-USB support. Actual device compatibility depends on the model and network.
+
 ## Limitations
 
 Bundles are optional. Package availability is checked against Debian Trixie in CI; Flatpak IDs are resolved at install time. Automated tests cannot guarantee every app, game or hardware peripheral works on every machine.

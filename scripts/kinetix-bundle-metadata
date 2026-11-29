@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Read-only source, licence-note and download-size metadata for a Kinetix bundle."""
+import argparse
+import os
+import re
+import subprocess
+import sys
+
+try:
+    import yaml
+except ImportError:
+    print("Metadata unavailable: python3-yaml is not installed.", file=sys.stderr)
+    raise SystemExit(2)
+
+DEFAULT_CONFIG = "/usr/share/kinetix/app-bundles.yaml"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("bundle")
+parser.add_argument("--config", default=os.environ.get("KINETIX_BUNDLES_FILE", DEFAULT_CONFIG))
+args = parser.parse_args()
+if args.config == DEFAULT_CONFIG and not os.path.isfile(args.config):
+    local_catalogue = os.path.join(os.path.dirname(__file__), "..", "config", "app-bundles.yaml")
+    if os.path.isfile(local_catalogue):
+        args.config = local_catalogue
+
+if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", args.bundle):
+    parser.error("invalid bundle name")
+try:
+    with open(args.config, encoding="utf-8") as stream:
+        catalogue = yaml.safe_load(stream) or {}
+except (OSError, yaml.YAMLError) as exc:
+    print(f"Could not read bundle catalogue: {exc}", file=sys.stderr)
+    raise SystemExit(2)
+
+item = (catalogue.get("bundles") or {}).get(args.bundle)
+if not isinstance(item, dict):
+    print(f"Unknown bundle: {args.bundle}", file=sys.stderr)
+    raise SystemExit(2)
+
+packages = item.get("packages") or []
+flatpaks = item.get("flatpak") or []
+if not isinstance(packages, list) or not all(isinstance(x, str) for x in packages):
+    print("Invalid APT package list in bundle catalogue.", file=sys.stderr)
+    raise SystemExit(2)
+if not isinstance(flatpaks, list) or not all(isinstance(x, str) for x in flatpaks):
+    print("Invalid Flatpak list in bundle catalogue.", file=sys.stderr)
+    raise SystemExit(2)
+
+source = "Debian Trixie APT"
+if flatpaks:
+    source += " + Flathub (Flatpak)"
+license_note = str(item.get("license_note") or
+                   "Varies by package; inspect Debian copyright files or upstream app metadata.")
+print(f"Source: {source}")
+print(f"Licence information: {license_note}")
+print("APT size estimate: ", end="")
+if not packages:
+    print("0 bytes (no APT packages)")
+else:
+    try:
+        proc = subprocess.run(
+            ["apt-get", "--print-uris", "--yes", "--no-install-recommends",
+             "install", *packages],
+            check=False, capture_output=True, text=True, timeout=45,
+        )
+        sizes = [int(match.group(1)) for line in proc.stdout.splitlines()
+                 if (match := re.search(r"^'[^']+'\s+\S+\s+(\d+)\s+", line))]
+        if proc.returncode == 0 and sizes:
+            total = sum(sizes)
+            mib = total / (1024 * 1024)
+            print(f"{total:,} bytes ({mib:.1f} MiB; includes resolver-selected dependencies)")
+        else:
+            print("unavailable (refresh APT package lists or check repository connectivity)")
+    except (OSError, subprocess.TimeoutExpired):
+        print("unavailable (APT resolver is not available)")
+if flatpaks:
+    print(f"Flatpak downloads: {len(flatpaks)} app(s); sizes are not included in the APT estimate.")
+print("Estimate uses local APT metadata and may change with repository updates.")
+print("No packages were downloaded or installed by this report.")

@@ -44,6 +44,10 @@ On first graphical login, Kinetix Welcome offers optional desktop personalizatio
 
 Kinetix Install Readiness provides a read-only pre-installation inventory of architecture, CPU, memory, boot mode, Secure Boot status, graphics/network devices and storage. Open it from the application menu or Control Centre, or run `kinetix-install-check --report ~/kinetix-install-readiness.txt`. It does not partition disks, install software, change firmware settings or launch the installer. The existing Debian Live installer remains responsible for installation; always test the live session and back up data first. See [the Phase V guide](docs/phase-five-install-readiness.md).
 
+## Software metadata, accessibility and peripherals (Phase VI)
+
+Kinetix Software Centre displays package sources, licence notices and a read-only APT download estimate generated from local Debian package indexes. Flatpak sizes are identified separately and are not mixed into the APT estimate. The Control Centre includes accessibility, printer and scanner shortcuts; CUPS, Simple Scan and SANE network scanning support are included in the image. See [the Phase VI guide](docs/phase-six-software-metadata-accessibility.md).
+
 ## Kinetix Core Applications (Phase I)
 
 The core application centre adds **Kinetix Store**, **Settings**, **Update**, **Hardware** and **Rescue**. Open them from Kinetix Control Centre or run `kinetix-center menu`. Store uses KDE Discover and Debian APT repositories; Settings opens KDE configuration modules; Update runs explicit APT operations; Hardware provides read-only device diagnostics; Rescue provides Timeshift snapshot controls and recovery guidance. See [the Phase I guide](docs/phase-one-core-apps.md).

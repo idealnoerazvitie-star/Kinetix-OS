@@ -56,6 +56,10 @@ if ! kinetix-bundle --dry-run "$bundle" > "$preview" 2>&1; then
   kdialog --title "$APP" --textbox "$preview" 760 520
   exit 1
 fi
+if command -v kinetix-bundle-metadata >/dev/null 2>&1; then
+  printf "\n\n== Source, licence and download estimate ==\n" >> "$preview"
+  kinetix-bundle-metadata "$bundle" >> "$preview" 2>&1 || true
+fi
 kdialog --title "$APP — $bundle" --textbox "$preview" 760 520
 if ! kdialog --title "$APP" --warningyesno "Install the '$bundle' bundle now?\n\nDebian packages use your configured APT repositories. Flatpak apps are downloaded from Flathub only if this bundle includes them. This may download a large amount of data."; then
   exit 0
