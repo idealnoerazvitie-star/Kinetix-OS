@@ -7,6 +7,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 def parse_status(path: Path):
     text = path.read_text(encoding="utf-8", errors="replace")
@@ -57,11 +58,10 @@ def main():
             "licenseConcluded": "NOASSERTION",
             "licenseDeclared": "NOASSERTION",
             "copyrightText": "NOASSERTION",
-            "primaryPackagePurpose": "APPLICATION",
             "externalRefs": [{
                 "referenceCategory": "PACKAGE-MANAGER",
                 "referenceType": "purl",
-                "referenceLocator": f"pkg:deb/debian/{package['name']}@{package['version']}?arch={package['architecture']}"
+                "referenceLocator": f"pkg:deb/debian/{package['name']}@{quote(package['version'], safe='')}?arch={quote(package['architecture'], safe='')}"
             }]
         })
     document = {
@@ -69,7 +69,7 @@ def main():
         "dataLicense": "CC0-1.0",
         "SPDXID": "SPDXRef-DOCUMENT",
         "name": "Kinetix OS installed package inventory",
-        "documentNamespace": f"https://kinetix-os.invalid/spdx/{namespace_hash}",
+        "documentNamespace": f"https://github.com/idealnoerazvitie-star/Kinetix-OS/spdx/{namespace_hash}",
         "creationInfo": {
             "creators": ["Tool: Kinetix OS SBOM generator"],
             "created": created,
