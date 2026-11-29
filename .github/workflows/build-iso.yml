@@ -56,7 +56,7 @@ jobs:
       - name: Test Phase IV onboarding and software centre
         run: bash tests/test-phase-four-onboarding.sh
 
-      - name: Build ISO and run QEMU boot smoke test
+      - name: Test Phase V installation readiness\n        run: bash tests/test-phase-five-install-readiness.sh\n\n      - name: Build ISO and run QEMU boot smoke test
         shell: bash
         run: |
           set -Eeuo pipefail
