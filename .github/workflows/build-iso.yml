@@ -90,6 +90,7 @@ jobs:
               find config/includes.chroot -type f -name '*.desktop' -print0 | xargs -0 -r desktop-file-validate
               mkdir -p dist
               ./scripts/build-iso.sh 2>&1 | tee dist/iso-build.log
+              bash scripts/verify-chroot.sh chroot
               ISO="$(find . -maxdepth 2 -type f -name "*.iso" -not -path "./dist/*" -print -quit)"
               if [[ -z "$ISO" ]]; then
                 echo "::error::live-build completed but no ISO was produced."
