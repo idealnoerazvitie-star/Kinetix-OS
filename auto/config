@@ -7,8 +7,10 @@ lb config \
   --architectures "${KINETIX_ARCH:-amd64}" \
   --linux-flavours "${KINETIX_ARCH:-amd64}" \
   --linux-packages linux-image \
-  --security false \
-  --apt-indices false \
+  --security true \
+  --updates true \
+  --apt-secure true \
+  --apt-indices true \
   --binary-image iso-hybrid \
   --archive-areas "main contrib non-free non-free-firmware" \
   --debian-installer live \
