@@ -17,6 +17,10 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("bundle")
 parser.add_argument("--config", default=os.environ.get("KINETIX_BUNDLES_FILE", DEFAULT_CONFIG))
 args = parser.parse_args()
+if args.config == DEFAULT_CONFIG and not os.path.isfile(args.config):
+    local_catalogue = os.path.join(os.path.dirname(__file__), "..", "config", "app-bundles.yaml")
+    if os.path.isfile(local_catalogue):
+        args.config = local_catalogue
 
 if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", args.bundle):
     parser.error("invalid bundle name")
