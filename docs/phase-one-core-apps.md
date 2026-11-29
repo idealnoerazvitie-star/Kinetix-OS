@@ -29,5 +29,5 @@ This phase adds five focused entry points while retaining Debian Trixie and KDE 
 
 ## Validation and limitations
 Run `bash tests/test-phase-one-apps.sh` and `bash tests/test-complete-suite.sh`.
-CI additionally builds the Debian Live ISO and runs its existing QEMU smoke test.
-A passing CI build is not a substitute for physical PC, laptop, GPU, Wi-Fi or Raspberry Pi testing.
+CI runs source-level regression checks only; ISO creation and graphical-session testing are separate manual validation tasks.
+Passing source-level CI is not a substitute for physical PC, laptop, GPU, Wi-Fi or Raspberry Pi testing.
