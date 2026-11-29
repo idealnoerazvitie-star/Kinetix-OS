@@ -47,6 +47,9 @@ jobs:
       - name: Test Phase I core applications
         run: bash tests/test-phase-one-apps.sh
 
+      - name: Test Phase II media and connectivity
+        run: bash tests/test-phase-two-media.sh
+
       - name: Build ISO and run QEMU boot smoke test
         shell: bash
         run: |

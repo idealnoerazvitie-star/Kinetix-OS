@@ -9,7 +9,7 @@ Usage: kinetix-suite <module>
 
 Modules:
   menu store settings update hardware rescue drivers recovery backup gaming monitor appearance updates
-  security terminal welcome cloud ai network developer pi power history
+  security terminal welcome cloud ai network developer pi power history studio connect sync
   backup-run <destination>
 EOF
 }
@@ -25,8 +25,8 @@ case "${1:-menu}" in
   --help|-h|help) usage ;;
   menu)
     choice="$(kdialog --title "$APP" --menu "Choose a Kinetix tool" \
-      store "Kinetix Store" settings "Kinetix Settings" update "Kinetix Update" hardware "Kinetix Hardware" rescue "Kinetix Rescue" drivers "Driver Center" recovery "Recovery Manager" backup "Back up personal files" gaming "Gaming Mode" monitor "System Monitor" appearance "Appearance" updates "Update Manager" security "Security Center" terminal "Terminal" welcome "Welcome / setup" cloud "Cloud sync (rclone)" ai "Local AI assistant" network "Network diagnostics" developer "Developer tools" pi "Raspberry Pi tools" power "Power profiles" history "Configuration history")" || exit 0
-    case "$choice" in store|settings|update|hardware|rescue) exec kinetix-center "$choice" ;; *) exec kinetix-suite "$choice" ;; esac
+      store "Kinetix Store" settings "Kinetix Settings" update "Kinetix Update" hardware "Kinetix Hardware" rescue "Kinetix Rescue" drivers "Driver Center" recovery "Recovery Manager" backup "Back up personal files" gaming "Gaming Mode" studio "Kinetix Studio" connect "Kinetix Connect" sync "Kinetix Sync" monitor "System Monitor" appearance "Appearance" updates "Update Manager" security "Security Center" terminal "Terminal" welcome "Welcome / setup" cloud "Cloud sync (rclone)" ai "Local AI assistant" network "Network diagnostics" developer "Developer tools" pi "Raspberry Pi tools" power "Power profiles" history "Configuration history")" || exit 0
+    case "$choice" in store|settings|update|hardware|rescue) exec kinetix-center "$choice" ;; gaming|studio|connect|sync|ai|cloud) exec kinetix-media "$choice" ;; *) exec kinetix-suite "$choice" ;; esac
     ;;
   store-legacy)
     if have plasma-discover; then exec plasma-discover; elif have discover; then exec discover; else warn "KDE Discover is unavailable. Install it with: sudo apt install discover"; fi
@@ -73,14 +73,7 @@ case "${1:-menu}" in
     printf '\nBackup completed: %s\n' "$target"
     read -r -p "Press Enter to close..."
     ;;
-  gaming)
-    choice="$(kdialog --title "Kinetix Gaming Mode" --menu "GameMode support depends on the game and hardware." launch "Launch Steam" test "Test GameMode" guide "Show Steam launch-option instructions" cancel "Cancel")" || exit 0
-    case "$choice" in
-      launch) if have steam; then exec steam; else warn "Steam is not installed. Open Software Store to install it."; fi ;;
-      test) terminal bash -lc 'gamemoded -t; echo; read -r -p "Press Enter to close..."' ;;
-      guide) say "For an individual Steam game, open Properties → General → Launch Options and enter: gamemoderun %command%\n\nInstall the gaming bundle if GameMode or Steam is missing." ;;
-    esac
-    ;;
+  gaming|studio|connect|sync) exec kinetix-media "$1" ;;
   monitor)
     if have plasma-systemmonitor; then exec plasma-systemmonitor; elif have ksysguard; then exec ksysguard; elif have htop; then exec konsole -e htop; else warn "Install plasma-systemmonitor or htop."; fi
     ;;
@@ -103,45 +96,8 @@ case "${1:-menu}" in
     choice="$(kdialog --title "Welcome to Kinetix OS" --menu "Quick setup checklist" network "Configure network" updates "Install updates" appearance "Personalize desktop" security "Review firewall" hardware "View hardware report" done "Finish")" || exit 0
     case "$choice" in network) exec kinetix-suite network ;; updates) exec kinetix-suite updates ;; appearance) exec kinetix-suite appearance ;; security) exec kinetix-suite security ;; hardware) exec kinetix-suite drivers ;; done) say "Welcome to Kinetix OS! You can reopen these tools from Kinetix Control Centre." ;; esac
     ;;
-  cloud)
-    if ! have rclone; then warn "rclone is not installed. Install it from Software Store to connect a cloud provider."; exit 1; fi
-    choice="$(kdialog --title "Kinetix Cloud" --menu "Cloud transfers are opt-in. Configure a provider before syncing." config "Configure cloud provider" list "List configured remotes" help "Show safe usage instructions" cancel "Cancel")" || exit 0
-    case "$choice" in
-      config) terminal rclone config ;;
-      list) terminal rclone listremotes ;;
-      copy|sync)
-        source="$(kdialog --inputbox "Enter the source path (local path or configured remote:path)." "$HOME")" || exit 0
-        destination="$(kdialog --inputbox "Enter the destination path (local path or configured remote:path)." "")" || exit 0
-        [[ -n "$source" && -n "$destination" ]] || exit 0
-        if [[ "$choice" == "copy" ]]; then
-          confirm "Copy files from $source to $destination? Existing destination files may be overwritten, but unrelated files are not deleted." || exit 0
-          terminal rclone copy "$source" "$destination" --progress
-        else
-          confirm "Run a dry-run of sync from $source to $destination? Sync may delete destination files." || exit 0
-          terminal rclone sync --dry-run "$source" "$destination" --progress
-          confirm "Review the dry-run output. Proceed with the real sync? Files at the destination that are not in the source may be deleted." || exit 0
-          terminal rclone sync "$source" "$destination" --progress
-        fi
-        ;;
-      help) say "Configure a provider first. Copy transfers files without deleting unrelated destination files. Sync first performs a dry-run and then requires a second confirmation because it can delete destination files. Kinetix never starts transfers automatically." ;;
-    esac
-    ;;
-  ai)
-    if have ollama; then
-      choice="$(kdialog --title "Kinetix Local AI" --menu "Ollama is installed. Models are downloaded only when you request them." run "Start a local chat" models "List downloaded models" start "Start Ollama service" cancel "Cancel")" || exit 0
-      case "$choice" in
-        run)
-          model="$(kdialog --inputbox "Enter an already downloaded model name" "llama3.2")" || exit 0
-          [[ -n "$model" ]] || exit 0
-          exec konsole -e ollama run "$model"
-          ;;
-        models) terminal ollama list ;;
-        start) as_root systemctl enable --now ollama ;;
-      esac
-    else
-      say "Kinetix Local AI is an optional integration. Install Ollama separately, choose a model that fits your RAM and disk space, then reopen this tool. No data is sent to a cloud AI service by this placeholder."
-    fi
-    ;;
+  cloud|sync) exec kinetix-media sync ;;
+  ai) exec kinetix-media ai ;;
   network)
     choice="$(kdialog --title "Kinetix Network Diagnostics" --menu "Network tools" connections "Open NetworkManager connections" report "Show network status and routes" wifi "List nearby Wi-Fi networks" cancel "Cancel")" || exit 0
     case "$choice" in

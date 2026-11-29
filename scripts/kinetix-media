@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+APP="Kinetix"
+have(){ command -v "$1" >/dev/null 2>&1; }
+say(){ if have kdialog; then kdialog --title "$APP" --msgbox "$1"; else printf '%s\n' "$1"; fi; }
+warn(){ if have kdialog; then kdialog --title "$APP" --sorry "$1"; else printf 'Warning: %s\n' "$1" >&2; fi; }
+confirm(){ have kdialog && kdialog --title "$APP" --warningyesno "$1"; }
+terminal(){ have konsole || { warn "Konsole is not installed."; return 1; }; konsole -e "$@"; }
+store(){ if have plasma-discover; then plasma-discover; elif have discover; then discover; else warn "KDE Discover is unavailable."; fi; }
+root(){ if have pkexec; then pkexec "$@"; elif have sudo; then sudo "$@"; else warn "No privilege helper available."; return 1; fi; }
+launch(){ local app="$1" name="$2"; if have "$app"; then exec "$app"; fi; say "$name is not installed. Opening KDE Discover for review."; store; }
+gaming(){
+ local c
+ c="$(kdialog --title "Kinetix Gaming" --menu "Optional gaming tools" steam "Launch Steam" lutris "Launch Lutris" discover "Find launchers" gamemode "Test GameMode" guide "Steam + Proton guide" controllers "USB/Bluetooth diagnostics" cancel "Cancel")" || return 0
+ case "$c" in
+ steam) launch steam Steam;;
+ lutris) launch lutris Lutris;;
+ discover) store;;
+ gamemode) have gamemoded && terminal gamemoded -t || warn "GameMode is not installed.";;
+ guide) say "1. Install Steam from a trusted source available for your Debian configuration.\n2. In Steam → Settings → Compatibility, enable Steam Play / Proton.\n3. Per-game launch option: gamemoderun %command%\nKinetix does not add third-party repositories or proprietary components automatically.";;
+ controllers) terminal bash -lc 'echo USB:; lsusb 2>/dev/null || true; echo; echo Bluetooth:; bluetoothctl devices 2>/dev/null || true; echo; gamemoded -s 2>/dev/null || true; read -r -p "Press Enter..."';;
+ esac
+}
+studio(){
+ local c
+ c="$(kdialog --title "Kinetix Studio" --menu "Creative applications" video "Kdenlive — video" audio "Audacity — audio" obs "OBS Studio — recording" krita "Krita — painting" gimp "GIMP — images" inkscape "Inkscape — vector" blender "Blender — 3D" vlc "VLC — media" store "Find creative apps" cancel "Cancel")" || return 0
+ case "$c" in video) launch kdenlive Kdenlive;; audio) launch audacity Audacity;; obs) launch obs OBS;; krita) launch krita Krita;; gimp) launch gimp GIMP;; inkscape) launch inkscape Inkscape;; blender) launch blender Blender;; vlc) launch vlc VLC;; store) store;; esac
+}
+connect(){
+ local c f d
+ c="$(kdialog --title "Kinetix Connect" --menu "KDE Connect on a trusted local network" open "Open KDE Connect" devices "List paired devices" send "Send a file" guide "Pairing and privacy guide" cancel "Cancel")" || return 0
+ case "$c" in
+ open) if have kdeconnect-app; then exec kdeconnect-app; elif have systemsettings; then exec systemsettings kcm_kdeconnect; else warn "KDE Connect UI unavailable."; fi;;
+ devices) have kdeconnect-cli && terminal kdeconnect-cli --list-devices || warn "KDE Connect CLI unavailable.";;
+ send)
+ have kdeconnect-cli || { warn "KDE Connect CLI unavailable."; return 1; }
+ f="$(kdialog --getopenfilename "$HOME" --title "Choose a file")" || return 0
+ [[ -f "$f" && -r "$f" ]] || { warn "Choose a readable file."; return 1; }
+ terminal kdeconnect-cli --list-devices
+ d="$(kdialog --inputbox "Enter ID of a paired, reachable device." "")" || return 0
+ [[ "$d" =~ ^[A-Fa-f0-9-]{8,64}$ ]] || { warn "Invalid device ID."; return 2; }
+ confirm "Send '$f' to device '$d'?" || return 0
+ terminal kdeconnect-cli --device "$d" --share "$f";;
+ guide) say "Install KDE Connect on both devices, connect to the same trusted network and manually approve pairing on both ends. Review permissions before enabling remote input or notifications. Avoid pairing on public Wi-Fi.";;
+ esac
+}
+sync_files(){
+ local c s d
+ have rclone || { warn "rclone is not installed."; return 1; }
+ c="$(kdialog --title "Kinetix Sync" --menu "Manual, opt-in file transfers" config "Configure provider" list "List remotes" copy "Copy files" sync "Synchronize folders (can delete)" check "Compare folders" guide "Safety guide" cancel "Cancel")" || return 0
+ case "$c" in config) terminal rclone config;; list) terminal rclone listremotes;;
+ copy|sync|check)
+ s="$(kdialog --inputbox "Source path (local or remote:path)." "$HOME")" || return 0
+ d="$(kdialog --inputbox "Destination path (local or remote:path)." "")" || return 0
+ [[ -n "$s" && -n "$d" ]] || return 0
+ if [[ "$c" == copy ]]; then
+ confirm "Copy '$s' to '$d'? Matching files may be overwritten; unrelated files are not deleted." || return 0
+ terminal rclone copy "$s" "$d" --progress
+ elif [[ "$c" == sync ]]; then
+ confirm "Run a dry-run first? Real sync may delete destination-only files." || return 0
+ terminal rclone sync --dry-run "$s" "$d" --progress
+ confirm "Review dry-run. Proceed with real sync? Destination-only files may be deleted." || return 0
+ terminal rclone sync "$s" "$d" --progress
+ else terminal rclone check "$s" "$d" --one-way
+ fi;;
+ guide) say "Configure remotes with rclone config. Copy does not delete unrelated destination files. Sync always previews with --dry-run and asks again before changes. No scheduled or background sync is enabled.";;
+ esac
+}
+local_ai(){
+ local c m
+ have ollama || { say "Kinetix AI is optional. Install Ollama from its official source and choose a model that fits RAM and disk. Prompts are handled by the local Ollama service; model downloads require internet."; return 0; }
+ c="$(kdialog --title "Kinetix Local AI" --menu "Local Ollama tools; downloads require confirmation" run "Chat with model" models "List models" pull "Download model" status "Service and disk status" start "Start Ollama service" cancel "Cancel")" || return 0
+ case "$c" in
+ run)
+ m="$(kdialog --inputbox "Model name (example llama3.2:1b)." "llama3.2:1b")" || return 0
+ [[ "$m" =~ ^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$ ]] || { warn "Invalid model name."; return 2; }
+ if ! ollama show "$m" >/dev/null 2>&1; then confirm "Download '$m'? This needs internet and disk space." || return 0; terminal ollama pull "$m" || return 1; fi
+ exec konsole -e ollama run "$m";;
+ models) terminal ollama list;;
+ pull)
+ m="$(kdialog --inputbox "Exact model name or tag." "llama3.2:1b")" || return 0
+ [[ "$m" =~ ^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$ ]] || { warn "Invalid model name."; return 2; }
+ confirm "Download '$m'? Model files can occupy several gigabytes." || return 0
+ terminal ollama pull "$m";;
+ status) terminal bash -lc 'systemctl --no-pager --full status ollama 2>&1 || true; echo; df -h "$HOME"; read -r -p "Press Enter..."';;
+ start) confirm "Start local Ollama service? It may listen locally for API requests." || return 0; root systemctl enable --now ollama;;
+ esac
+}
+case "\${1:-menu}" in gaming) gaming;; studio) studio;; connect) connect;; sync|cloud) sync_files;; ai) local_ai;; --help|-h|help) echo "Usage: kinetix-media {gaming|studio|connect|sync|ai}";; *) warn "Unknown module: \${1:-}"; exit 2;; esac
