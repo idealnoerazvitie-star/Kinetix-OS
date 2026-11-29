@@ -77,7 +77,7 @@ jobs:
               export DEBIAN_FRONTEND=noninteractive
               dpkg --add-architecture i386
               if [[ -f /etc/apt/sources.list.d/debian.sources ]]; then
-                sed -i 's/^Components: main$/Components: main contrib non-free non-free-firmware/' /etc/apt/sources.list.d/debian.sources
+                sed -i "s/^Components: main$/Components: main contrib non-free non-free-firmware/" /etc/apt/sources.list.d/debian.sources
               fi
               apt-get update
               apt-get install -y --no-install-recommends \
