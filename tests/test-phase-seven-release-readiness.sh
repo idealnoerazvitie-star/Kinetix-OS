@@ -36,4 +36,8 @@ bash "$ROOT/scripts/verify-release-artifacts.sh" "$TMP/Kinetix-OS-amd64.iso" "$T
 if bash "$ROOT/scripts/verify-release-artifacts.sh" "$TMP/Kinetix-OS-amd64.iso" "$TMP/SHA256SUMS" "$TMP/missing.json" >/dev/null 2>&1; then
   echo "Verifier accepted a missing SBOM." >&2; exit 1
 fi
+printf corrupted >> "$TMP/Kinetix-OS-amd64.iso"
+if bash "$ROOT/scripts/verify-release-artifacts.sh" "$TMP/Kinetix-OS-amd64.iso" "$TMP/SHA256SUMS" "$TMP/SBOM.spdx.json" >/dev/null 2>&1; then
+  echo "Verifier accepted an ISO with a mismatched checksum." >&2; exit 1
+fi
 echo "Kinetix Phase VII release-readiness tests passed."
