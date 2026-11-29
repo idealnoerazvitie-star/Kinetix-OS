@@ -18,7 +18,7 @@ The installed desktop uses upstream application icons rather than emoji tiles or
 
 Open the project website to try the interactive Kinetix desktop mock-up in a browser. The demo lets visitors explore the desktop layout, app menu and sample app windows; it does not run real Linux applications or access the host computer.
 
-The real operating system is distributed as a bootable Debian Live ISO. On Windows, macOS and Linux, the recommended safe way to try it is inside VirtualBox, VMware or UTM (depending on host support). See [the cross-platform installation guide](docs/install-on-windows-macos-linux.md).
+The real operating system is designed to be delivered as a bootable Debian Live ISO; check Releases for a published image or build it manually. On Windows, macOS and Linux, the recommended safe way to try it is inside VirtualBox, VMware or UTM (depending on host support). See [the cross-platform installation guide](docs/install-on-windows-macos-linux.md).
 
 The primary target is **amd64 / x86-64**. An ARM64 build path exists for manual experimentation, but ARM64 images are not verified or supported for installation. Windows and Linux x86-64 hosts can run the amd64 ISO in a compatible VM. Intel Macs may run it in a supported VM. Apple Silicon users should wait for a validated ARM64 image; see [the ARM64 build status](docs/arm64-build.md). Kinetix is not a native Windows/macOS installer and cannot replace those systems as an ordinary desktop app. Physical installation requires a verified installer, backups and careful disk selection.
 
