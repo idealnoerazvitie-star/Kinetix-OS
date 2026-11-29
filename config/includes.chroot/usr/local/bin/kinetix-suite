@@ -25,7 +25,7 @@ case "${1:-menu}" in
   --help|-h|help) usage ;;
   menu)
     choice="$(kdialog --title "$APP" --menu "Choose a Kinetix tool" \
-      store "Kinetix Store" settings "Kinetix Settings" update "Kinetix Update" hardware "Kinetix Hardware" rescue "Kinetix Rescue" drivers "Driver Center" recovery "Recovery Manager" backup "Back up personal files" gaming "Gaming Mode" studio "Kinetix Studio" connect "Kinetix Connect" sync "Kinetix Sync" monitor "System Monitor" appearance "Appearance" updates "Update Manager" security "Security Center" terminal "Terminal" welcome "Welcome / setup" cloud "Cloud sync (rclone)" ai "Local AI assistant" network "Network diagnostics" developer "Developer tools" pi "Raspberry Pi tools" power "Power profiles" history "Configuration history")" || exit 0
+      store "Kinetix Store" settings "Kinetix Settings" update "Kinetix Update" hardware "Kinetix Hardware" rescue "Kinetix Rescue" drivers "Driver Center" recovery "Recovery Manager" backup "Back up personal files" gaming "Gaming Mode" studio "Kinetix Studio" connect "Kinetix Connect" sync "Kinetix Sync" monitor "System Monitor" appearance "Kinetix Appearance" system "Kinetix System Report" updates "Update Manager" security "Security Center" terminal "Terminal" welcome "Welcome / setup" cloud "Cloud sync (rclone)" ai "Local AI assistant" network "Network diagnostics" developer "Developer tools" pi "Raspberry Pi tools" power "Power profiles" history "Configuration history")" || exit 0
     case "$choice" in store|settings|update|hardware|rescue) exec kinetix-center "$choice" ;; gaming|studio|connect|sync|ai|cloud) exec kinetix-media "$choice" ;; *) exec kinetix-suite "$choice" ;; esac
     ;;
   store-legacy)
