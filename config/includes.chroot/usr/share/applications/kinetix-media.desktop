@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Kinetix Media and Connectivity
+Name[ru]=Мультимедиа и подключение Kinetix
+Comment=Gaming, creative tools, device connectivity, local AI and sync
+Comment[ru]=Игры, творчество, подключение устройств, локальный ИИ и синхронизация
+Exec=kinetix-media gaming
+Icon=applications-multimedia
+Terminal=false
+Categories=AudioVideo;Game;Network;Utility;
