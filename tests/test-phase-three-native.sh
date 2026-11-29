@@ -25,8 +25,10 @@ if command -v rustc >/dev/null 2>&1; then
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' EXIT
   rustc --edition=2021 -D warnings "$RUST" -o "$tmp/kinetix-native"
-  "$tmp/kinetix-native" --help | grep -Fq 'kinetix-native report'
-  "$tmp/kinetix-native" report | grep -Fq 'Kinetix OS'
+  help_output="$("$tmp/kinetix-native" --help)"
+  report_output="$("$tmp/kinetix-native" report)"
+  grep -Fq 'kinetix-native report' <<<"$help_output"
+  grep -Fq 'Kinetix OS' <<<"$report_output"
 else
   echo "rustc unavailable on test host; compile is enforced by the live-build hook."
 fi
