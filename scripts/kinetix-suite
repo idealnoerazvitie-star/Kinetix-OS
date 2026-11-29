@@ -73,7 +73,10 @@ case "${1:-menu}" in
     printf '\nBackup completed: %s\n' "$target"
     read -r -p "Press Enter to close..."
     ;;
-  gaming) exec kinetix-media gaming ;;\n  studio) exec kinetix-media studio ;;\n  connect) exec kinetix-media connect ;;\n  sync) exec kinetix-media sync ;;
+  gaming) exec kinetix-media gaming ;;
+  studio) exec kinetix-media studio ;;
+  connect) exec kinetix-media connect ;;
+  sync) exec kinetix-media sync ;;
   monitor)
     if have plasma-systemmonitor; then exec plasma-systemmonitor; elif have ksysguard; then exec ksysguard; elif have htop; then exec konsole -e htop; else warn "Install plasma-systemmonitor or htop."; fi
     ;;
