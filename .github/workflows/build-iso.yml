@@ -36,6 +36,8 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v7
 
+      - name: Validate live-build configuration and package list
+        run: bash tests/test-build-config.sh
       - name: Test distro-inspired utilities
         run: bash tests/test-distro-features.sh
       - name: Test performance configuration
