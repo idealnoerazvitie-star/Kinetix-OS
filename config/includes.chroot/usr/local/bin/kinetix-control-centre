@@ -46,7 +46,7 @@ while true; do
     quit "Close")" || exit 0
   case "$choice" in
     suite) kinetix-suite menu ;;
-    store|drivers|recovery|gaming|monitor|appearance|updates|security|cloud|ai|welcome|power|history) kinetix-suite "$choice" ;;
+    store|settings|update|hardware|rescue) kinetix-center "$choice" ;;\n    drivers|recovery|gaming|monitor|appearance|security|cloud|ai|welcome|power|history) kinetix-suite "$choice" ;;
     network-tools) kinetix-suite network ;;
     developer) kinetix-suite developer ;;
     power)
@@ -83,7 +83,7 @@ while true; do
       konsole -e bash -lc "sudo kinetix-bundle '$bundle'; read -r -p 'Press Enter to close...'"
       ;;
     imager) command -v kinetix-imager >/dev/null && kinetix-imager || xdg-open https://www.raspberrypi.com/software/ ;;
-    settings) systemsettings ;;
+    settings) kinetix-center settings ;;
     quit) exit 0 ;;
   esac
 done
