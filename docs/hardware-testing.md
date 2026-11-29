@@ -1,6 +1,6 @@
 # Kinetix OS hardware validation
 
-This checklist is for testing a built ISO on physical hardware. Passing the GitHub Actions QEMU job only proves that the image boots in an emulated x86-64 machine; it does not certify Wi-Fi chipsets, Bluetooth adapters, GPUs, suspend/resume, audio devices, or firmware updates on real computers.
+This checklist is for manually testing a locally built ISO on physical hardware. No automated ISO boot test is currently run by GitHub Actions. A successful static source check does not prove that an image boots or certify Wi-Fi chipsets, Bluetooth adapters, GPUs, suspend/resume, audio devices or firmware updates on real computers.
 
 ## Before testing
 

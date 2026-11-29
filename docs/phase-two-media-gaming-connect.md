@@ -35,4 +35,4 @@ Phase II adds gaming, creative applications, device connectivity, local AI and f
 
 ## Validation
 Run `bash tests/test-phase-two-media.sh`, `bash tests/test-complete-suite.sh` and `bash tests/test-phase-one-apps.sh`.
-CI builds the Debian Live ISO and runs the configured QEMU boot smoke test. This does not certify physical hardware or Raspberry Pi compatibility.
+CI runs source-level regression checks only. It does not build or boot the Debian Live ISO and does not certify physical hardware or Raspberry Pi compatibility.
