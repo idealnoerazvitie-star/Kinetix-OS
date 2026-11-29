@@ -12,7 +12,7 @@ Kinetix OS is an early Debian Trixie-based Linux distribution for amd64 computer
 - Native Change Wallpaper launcher for selecting and applying desktop images
 - NetworkManager, Bluetooth, PipeWire audio, printing and firmware packages
 
-The desktop uses upstream application icons rather than emoji tiles or generated-looking logos. The HTML page in this repository is a simple project landing page, not a simulated desktop.
+The installed desktop uses upstream application icons rather than emoji tiles or generated-looking logos. The HTML page in this repository is an interactive browser mock-up; it does not run Linux applications or access the host computer.
 
 ## Browser demo and cross-platform use
 
@@ -118,7 +118,7 @@ Then run:
 sudo ./scripts/build-iso.sh
 ```
 
-The build downloads packages from Debian repositories and may take a while. To test an ISO locally, install qemu-system-x86, qemu-utils, xorriso, socat, procps, python3-pil and tesseract-ocr, then run:
+The build downloads packages from Debian repositories and may take a while. For manual ISO inspection, install xorriso and the optional inspection tools used by `scripts/verify-iso.sh`, then run:
 
 ```sh
 bash scripts/verify-iso.sh path/to/image.iso
