@@ -8,16 +8,15 @@ Kinetix OS feature suite
 Usage: kinetix-suite <module>
 
 Modules:
-  menu store software-centre settings update hardware rescue drivers recovery backup gaming monitor appearance updates
+  menu store software-centre install-check settings update hardware rescue drivers recovery backup gaming monitor appearance updates
   security terminal welcome cloud ai network developer pi power history studio connect sync system bundle-centre
   backup-run <destination>
+  install-check
 EOF
 }
 have() { command -v "$1" >/dev/null 2>&1; }
-say() { if have kdialog && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then kdialog --title "$APP" --msgbox "$1"; else printf '%s
-' "$1"; fi; }
-warn() { if have kdialog && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then kdialog --title "$APP" --sorry "$1"; else printf 'Warning: %s
-' "$1" >&2; fi; }
+say() { if have kdialog && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then kdialog --title "$APP" --msgbox "$1"; else printf '%s\n' "$1"; fi; }
+warn() { if have kdialog && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then kdialog --title "$APP" --sorry "$1"; else printf 'Warning: %s\n' "$1" >&2; fi; }
 confirm() { have kdialog && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] && kdialog --title "$APP" --warningyesno "$1"; }
 terminal() { have konsole || { warn "Konsole is not installed."; return 1; }; konsole -e "$@"; }
 open_settings() { have systemsettings && systemsettings "$@" || warn "KDE System Settings is not installed."; }
@@ -72,9 +71,7 @@ case "${1:-menu}" in
     target="$destination_real/Kinetix-Backup-$(date +%Y%m%d-%H%M%S)"
     mkdir -p "$target"
     rsync -a --human-readable --info=progress2 --exclude='.cache/' --exclude='.local/share/Trash/' "$HOME/" "$target/"
-    printf '
-Backup completed: %s
-' "$target"
+    printf '\nBackup completed: %s\n' "$target"
     read -r -p "Press Enter to close..."
     ;;
   gaming) exec kinetix-media gaming ;;
