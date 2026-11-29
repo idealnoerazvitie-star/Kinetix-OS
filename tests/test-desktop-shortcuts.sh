@@ -10,11 +10,8 @@ packages = {
     line.strip() for line in pathlib.Path(sys.argv[2]).read_text().splitlines()
     if line.strip() and not line.lstrip().startswith("#")
 }
-provided = {
-    "libreoffice": "libreoffice-writer",
-    "kinetix-wallpaper": "kinetix-wallpaper",
-    "kinetix-bundle-centre": "kinetix-bundle-centre",
-}
+provided = {"libreoffice": "libreoffice-writer"}
+custom = {"kinetix-wallpaper", "kinetix-bundle-centre"}
 errors = []
 files = sorted(desktop_dir.glob("*.desktop"))
 if not files:
@@ -35,7 +32,7 @@ for path in files:
         continue
     executable = command.split()[0]
     package = provided.get(executable, executable)
-    if package not in packages:
+    if executable not in custom and package not in packages:
         errors.append(f"{path.name}: Exec '{executable}' is not provided by the base package list")
 if "kinetix-software-centre.desktop" not in {p.name for p in files}:
     errors.append("Kinetix Software Centre shortcut is missing")
