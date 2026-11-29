@@ -37,7 +37,8 @@ case "${1:-menu}" in
       search)
         query="$(kdialog --title "Kinetix Store" --inputbox "Search Debian package names or descriptions (letters, numbers, spaces, + . -)." "")" || exit 0
         [[ -n "$query" ]] || exit 0
-        [[ "$query" =~ ^[A-Za-z0-9.+ -]{1,80}$ ]] || { warn "Search text contains unsupported characters."; exit 2; }
+        query_re='^[A-Za-z0-9.+ _-]{1,80}$'
+        [[ "$query" =~ $query_re ]] || { warn "Search text contains unsupported characters."; exit 2; }
         terminal bash -lc 'apt-cache search -- "$1"; echo; read -r -p "Press Enter to continue..."' _ "$query"
         package="$(kdialog --title "Kinetix Store" --inputbox "Enter the exact Debian package name to install (review the search results first)." "")" || exit 0
         [[ "$package" =~ ^[a-z0-9][a-z0-9+.-]{0,127}$ ]] || { warn "That is not a valid Debian package name."; exit 2; }
