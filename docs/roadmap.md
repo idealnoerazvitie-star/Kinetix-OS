@@ -47,8 +47,9 @@ Kinetix OS is a Debian Trixie-based distribution. The primary desktop target is 
 
 - Guided account creation for installed images and a safer installer/first-boot handoff.
 - Physical installer qualification and model-specific hardware testing remain manual; preflight is informational only.
-- Package licence/source metadata and estimated download size in the graphical bundle selector.
-- Backup/restore integration, accessibility review, power profiles and printer/scanner setup.
+- Backup/restore integration review and accessibility refinement beyond the current launchers.
+- Model-specific printer/scanner testing and UEFI/QEMU ARM64 validation for Apple Silicon virtual machines.
+- Signed release checksums and documented hardware compatibility.
 - UEFI/QEMU ARM64 validation for Apple Silicon virtual machines.
 - Signed release checksums and documented hardware compatibility.
 
