@@ -67,7 +67,7 @@ jobs:
         shell: bash
         run: |
           for test in tests/test-*.sh; do
-            [[ "$test" == "tests/test-package-dependencies.sh" || "$test" == "tests/test-user-guide.sh" ]] && continue
+            [[ "$test" == "tests/test-package-dependencies.sh" || "$test" == "tests/test-user-guide.sh" || "$test" == "tests/test-edition-dependencies.sh" ]] && continue
             bash "$test"
           done
 
@@ -94,4 +94,28 @@ jobs:
               apt-get update
               apt-get install -y --no-install-recommends python3-yaml
               bash tests/test-package-dependencies.sh
+            '
+
+  debian-bookworm-i386-editions:
+    name: Debian Bookworm i386 edition package checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Resolve x32 Lite and x86 Standard package profiles
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -w /work \
+            debian:bookworm \
+            bash -Eeuo pipefail -c '
+              export DEBIAN_FRONTEND=noninteractive
+              if [[ -f /etc/apt/sources.list.d/debian.sources ]]; then
+                sed -i "s/^Components: main$/Components: main contrib non-free non-free-firmware/" /etc/apt/sources.list.d/debian.sources
+              fi
+              dpkg --add-architecture i386
+              apt-get update
+              bash tests/test-edition-dependencies.sh
             '
