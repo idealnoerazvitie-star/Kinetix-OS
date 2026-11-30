@@ -33,6 +33,19 @@ Kinetix OS is being prepared in three PC editions. Choose the image that matches
 
 No Linux distribution can be guaranteed to work on every PC. Wi-Fi, graphics, audio, UEFI/BIOS and suspend support depend on exact hardware and still need device testing.
 
+## Kinetix OS User Guide
+
+Read the complete **60-chapter Kinetix OS User Guide** directly in your browser:
+
+**[Open the Kinetix OS User Guide](https://idealnoerazvitie-star.github.io/Kinetix-OS/user-guide.html)**
+
+The interactive handbook covers editions and hardware, safe installation, desktop environments, networking, applications, updates, security, backups, troubleshooting, development tools, and experimental ARM/Raspberry Pi status. It includes a searchable table of contents, chapter navigation, reading progress, text-size controls, and a print-friendly layout.
+
+- Free to read, with no account or app installation.
+- Opens as a normal website on desktop, tablet, and phone.
+- No PDF or document download is required.
+- The installed Kinetix desktop also provides an offline **Kinetix User Guide** application from the Applications menu.
+
 ## Desktop environments
 
 - **x32 Lite:** LXQt desktop with LightDM, selected to keep the low-memory edition lightweight.
