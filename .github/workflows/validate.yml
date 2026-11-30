@@ -60,11 +60,14 @@ jobs:
             esac
           done < <(find auto scripts config/includes.chroot config/hooks tests -type f -print0)
 
+      - name: Validate Kinetix User Guide
+        run: bash tests/test-user-guide.sh
+
       - name: Run source regression tests
         shell: bash
         run: |
           for test in tests/test-*.sh; do
-            [[ "$test" == "tests/test-package-dependencies.sh" ]] && continue
+            [[ "$test" == "tests/test-package-dependencies.sh" || "$test" == "tests/test-user-guide.sh" ]] && continue
             bash "$test"
           done
 
