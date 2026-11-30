@@ -58,6 +58,16 @@ The interactive handbook covers editions and hardware, safe installation, deskto
 
 The installed desktop uses upstream application icons rather than emoji tiles or generated-looking logos. The HTML page in this repository is an interactive browser mock-up; it does not run Linux applications or access the host computer.
 
+## Kinetix Rice Studio — desktop customization
+
+Kinetix includes **Rice Studio**, an Arch-inspired customization app for KDE Plasma, Xfce and LXQt. It lets users select installed GTK themes, KDE Plasma color schemes, icon packs, cursor themes and fonts, adjust cursor/text sizes, open native desktop appearance tools, and export or safely restore selected desktop/shell dotfile profiles.
+
+- Open **Applications → Kinetix Rice Studio** or **Kinetix Control Centre → Kinetix Rice Studio**.
+- Terminal entry point: `kinetix-rice menu`.
+- Read the [desktop customization guide](docs/desktop-customization.md) for commands, profile backups and safety details.
+
+Kinetix remains Debian-based: Rice Studio uses installed Debian-compatible tools and does not add pacman or AUR support. It only applies themes and fonts already installed on the computer; it does not run arbitrary theme installer scripts.
+
 ## Browser demo and cross-platform use
 
 Open the project website to try the interactive Kinetix desktop mock-up in a browser. The demo lets visitors explore the desktop layout, app menu and sample app windows; it does not run real Linux applications or access the host computer.
