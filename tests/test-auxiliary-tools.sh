@@ -55,8 +55,9 @@ printf 'profile data\n' > "$TMP/home-source/.profile"
 ln -s /etc/passwd "$TMP/home-source/.gitconfig"
 HOME="$TMP/home-source" USER=kinetix bash "$MIGRATE" backup "$TMP/backup.tar.gz"
 [[ -s "$TMP/backup.tar.gz" ]]
-tar -tzf "$TMP/backup.tar.gz" | grep -Fq './dotfiles/.bashrc'
-if tar -tzf "$TMP/backup.tar.gz" | grep -Fq './dotfiles/.gitconfig'; then
+tar -tzf "$TMP/backup.tar.gz" > "$TMP/archive-list.txt"
+grep -Fq './dotfiles/.bashrc' "$TMP/archive-list.txt"
+if grep -Fq './dotfiles/.gitconfig' "$TMP/archive-list.txt"; then
   echo "Migration backup followed a symlink." >&2
   exit 1
 fi
