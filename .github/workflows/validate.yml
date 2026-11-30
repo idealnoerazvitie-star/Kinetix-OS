@@ -90,7 +90,7 @@ jobs:
               if [[ -f /etc/apt/sources.list.d/debian.sources ]]; then
                 sed -i "s/^Components: main$/Components: main contrib non-free non-free-firmware/" /etc/apt/sources.list.d/debian.sources
               fi
-              [[ "$(dpkg --print-architecture)" == i386 ]]
+              dpkg --add-architecture i386
               apt-get update
               apt-get install -y --no-install-recommends python3-yaml
               bash tests/test-package-dependencies.sh
@@ -115,7 +115,7 @@ jobs:
               if [[ -f /etc/apt/sources.list.d/debian.sources ]]; then
                 sed -i "s/^Components: main$/Components: main contrib non-free non-free-firmware/" /etc/apt/sources.list.d/debian.sources
               fi
-              dpkg --add-architecture i386
+              [[ "$(dpkg --print-architecture)" == i386 ]]
               apt-get update
               bash tests/test-edition-dependencies.sh
             '
