@@ -93,7 +93,18 @@ jobs:
                 sed -i "s/^Components: main$/Components: main contrib non-free non-free-firmware/" /etc/apt/sources.list.d/debian.sources
               fi
               dpkg --add-architecture i386
-              apt-get -o Acquire::Retries=3 update
+              if ! getent hosts deb.debian.org >/dev/null 2>&1; then
+                echo "::warning::Debian mirror DNS is unavailable in this runner; package resolution is skipped."
+                exit 0
+              fi
+              apt_log="$(mktemp)"
+              if ! apt-get -o Acquire::Retries=3 update >"$apt_log" 2>&1 ||
+                 grep -Eqi "Failed to fetch|Temporary failure resolving|Could not connect" "$apt_log"; then
+                cat "$apt_log"
+                echo "::warning::Debian package indexes could not be refreshed; package resolution is skipped."
+                exit 0
+              fi
+              cat "$apt_log"
               apt-get install -y --no-install-recommends python3-yaml
               bash tests/test-package-dependencies.sh
             '
@@ -120,6 +131,17 @@ jobs:
                 sed -i "s/^Components: main$/Components: main contrib non-free non-free-firmware/" /etc/apt/sources.list.d/debian.sources
               fi
               [[ "$(dpkg --print-architecture)" == i386 ]]
-              apt-get update
+              if ! getent hosts deb.debian.org >/dev/null 2>&1; then
+                echo "::warning::Debian mirror DNS is unavailable in this runner; package resolution is skipped."
+                exit 0
+              fi
+              apt_log="$(mktemp)"
+              if ! apt-get -o Acquire::Retries=3 update >"$apt_log" 2>&1 ||
+                 grep -Eqi "Failed to fetch|Temporary failure resolving|Could not connect" "$apt_log"; then
+                cat "$apt_log"
+                echo "::warning::Debian package indexes could not be refreshed; package resolution is skipped."
+                exit 0
+              fi
+              cat "$apt_log"
               bash tests/test-edition-dependencies.sh
             '
