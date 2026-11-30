@@ -35,7 +35,7 @@ def have(command: str) -> bool:
 
 
 def announce(message: str) -> None:
-    if have("kdialog") and os.environ.get("DISPLAY"):
+    if have("kdialog") and (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
         subprocess.run(["kdialog", "--title", APP, "--msgbox", message], check=False)
     elif have("notify-send") and (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
         subprocess.run(["notify-send", APP, message], check=False)
@@ -181,7 +181,7 @@ def apply_theme(name: str) -> None:
         xfconf("xsettings", "/Net/ThemeName", name)
     announce(f"GTK theme set to {name}. Restart open applications to refresh their appearance.")
     if desktop_kind() == "lxqt" and have("lxqt-config-appearance"):
-        print("Open LXQt Appearance Settings to apply the native Qt/widget theme consistently.")
+        announce("Open LXQt Appearance Settings to apply the native Qt/widget theme consistently.")
         subprocess.Popen(["lxqt-config-appearance"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
@@ -208,6 +208,8 @@ def apply_cursor(name: str, size: int) -> None:
     elif desktop_kind() == "kde":
         kde_write("kcminputrc", "Mouse", "cursorTheme", name)
         kde_write("kcminputrc", "Mouse", "cursorSize", str(size))
+    elif desktop_kind() == "lxqt" and have("lxqt-config-appearance"):
+        subprocess.Popen(["lxqt-config-appearance"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     announce(f"Cursor theme set to {name} ({size}px). Log out and back in if some applications do not update.")
 
 
@@ -236,6 +238,8 @@ def apply_font(name: str, size: int) -> None:
     elif desktop_kind() == "kde":
         kde_write("kdeglobals", "General", "font", specification)
         kde_write("kdeglobals", "General", "fixed", f"{name} {size}")
+    elif desktop_kind() == "lxqt" and have("lxqt-config-appearance"):
+        subprocess.Popen(["lxqt-config-appearance"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     announce(f"Application font set to {specification}. Restart applications to apply it everywhere.")
 
 
@@ -314,7 +318,7 @@ def safe_restore(archive_path: str) -> None:
                 finally:
                     if os.path.exists(temporary):
                         os.unlink(temporary)
-    print("Desktop settings restored. Log out and back in if changes are not immediately visible.")
+    announce("Desktop settings restored. Log out and back in if changes are not immediately visible.")
 
 
 def show_status() -> None:
@@ -368,13 +372,13 @@ def menu() -> None:
             if have("kinetix-wallpaper"):
                 subprocess.Popen(["kinetix-wallpaper"])
             else:
-                print("Wallpaper settings utility is not installed.")
+                announce("Wallpaper settings utility is not installed.")
         elif choice == "native":
             command = {"kde": "systemsettings", "xfce": "xfce4-appearance-settings", "lxqt": "lxqt-config-appearance"}.get(desktop_kind())
             if command and have(command):
                 subprocess.Popen([command])
             else:
-                print("Native appearance settings are not installed for this desktop.")
+                announce("Native appearance settings are not installed for this desktop.")
         elif choice == "scheme":
             options = installed_color_schemes()
             if not options:
