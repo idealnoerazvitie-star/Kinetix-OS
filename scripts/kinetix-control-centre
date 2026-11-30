@@ -26,7 +26,8 @@ while true; do
     connect "Kinetix Connect" \
     sync "Kinetix Sync" \
     monitor "System Monitor" \
-    appearance "Kinetix Appearance" \
+    appearance "Kinetix Appearance" \\
+    rice "Kinetix Rice Studio" \\
     system-report "Kinetix System Report" \
     security "Security Center / Firewall" \
     network-tools "Network diagnostics" \
@@ -66,6 +67,7 @@ while true; do
     printers) if command -v system-config-printer >/dev/null 2>&1; then system-config-printer; else xdg-open http://localhost:631 || kdialog --sorry "CUPS printer setup is unavailable."; fi ;;
     scanner) if command -v simple-scan >/dev/null 2>&1; then simple-scan; else kdialog --msgbox "Install Simple Scan and SANE tools from Kinetix Software Centre to use a scanner."; fi ;;
     appearance) kinetix-appearance ;;
+    rice) kinetix-rice menu ;;
     system-report) kinetix-system ;;
     network-tools) kinetix-suite network ;;
     developer) kinetix-suite developer ;;
