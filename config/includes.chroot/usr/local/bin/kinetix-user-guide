@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+LOCAL_GUIDE="/usr/share/kinetix/user-guide.html"
+ONLINE_GUIDE="https://idealnoerazvitie-star.github.io/Kinetix-OS/user-guide.html"
+if command -v xdg-open >/dev/null 2>&1; then
+  if [[ -r "$LOCAL_GUIDE" ]]; then exec xdg-open "file://$LOCAL_GUIDE"; fi
+  exec xdg-open "$ONLINE_GUIDE"
+fi
+echo "Open the Kinetix User Guide in a graphical browser: $ONLINE_GUIDE" >&2
+exit 1
