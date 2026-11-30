@@ -1,47 +1,85 @@
 #!/usr/bin/env bash
 # Kinetix Domain Join (FreeIPA / Active Directory)
 set -Eeuo pipefail
-command -v kdialog >/dev/null 2>&1 || { echo "kdialog is required." >&2; exit 1; }
-usage() { cat <<'EOF'
-Kinetix Domain Join - join a FreeIPA or AD domain.
+
+APP="Kinetix Domain Join"
+usage() {
+  cat <<'EOF'
+Kinetix Domain Join - join or leave a FreeIPA / Active Directory domain.
 Usage:
-  kinetix-domain-join [--help] [status|join <domain> <user>|leave <domain>|menu]
+  kinetix-domain-join --help
+  kinetix-domain-join status
+  kinetix-domain-join join DOMAIN USER
+  kinetix-domain-join leave DOMAIN
+  kinetix-domain-join menu
 EOF
 }
 have() { command -v "$1" >/dev/null 2>&1; }
+require_root() {
+  [[ "$(id -u)" -eq 0 ]] || { echo "Run this operation through pkexec or sudo." >&2; exit 1; }
+}
+valid_domain() {
+  local domain="$1"
+  [[ "${#domain}" -le 253 &&
+     "$domain" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$ ]]
+}
+valid_user() {
+  [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._@-]{0,127}$ ]]
+}
 ensure_realm() {
   if ! have realm; then
-    if kdialog --title "Kinetix Domain Join" --yesno "realmd not installed. Install now?"; then
-      pkexec apt-get install -y realmd sssd sssd-tools adcli packagekit
-    else return 1; fi
+    have pkexec || { echo "PolicyKit (pkexec) is required to install realmd." >&2; return 1; }
+    if kdialog --title "$APP" --yesno "realmd is not installed. Install realmd, SSSD and AD support now?"; then
+      pkexec apt-get update && pkexec apt-get install -y realmd sssd sssd-tools adcli packagekit
+    else
+      return 1
+    fi
   fi
 }
-status_domain() { have realm && realm list 2>&1 || echo "realmd not installed."; }
+status_domain() {
+  if have realm; then realm list; else echo "realmd is not installed."; fi
+}
 join_domain() {
+  [[ $# -eq 2 ]] || { usage >&2; exit 2; }
   local domain="$1" user="$2"
-  [[ "$(id -u)" -ne 0 ]] && { echo "Run with sudo." >&2; exit 1; }
-  realm join --user="$user" "$domain"; echo "Joined to $domain as $user."
+  valid_domain "$domain" || { echo "Invalid domain name." >&2; exit 2; }
+  valid_user "$user" || { echo "Invalid domain user name." >&2; exit 2; }
+  require_root
+  have realm || { echo "realmd is not installed. Run the menu to install it first." >&2; exit 1; }
+  realm join --user="$user" "$domain"
+  echo "Joined to $domain as $user."
 }
 leave_domain() {
+  [[ $# -eq 1 ]] || { usage >&2; exit 2; }
   local domain="$1"
-  [[ "$(id -u)" -ne 0 ]] && { echo "Run with sudo." >&2; exit 1; }
-  realm leave "$domain"; echo "Left domain $domain."
+  valid_domain "$domain" || { echo "Invalid domain name." >&2; exit 2; }
+  require_root
+  have realm || { echo "realmd is not installed." >&2; exit 1; }
+  realm leave "$domain"
+  echo "Left domain $domain."
 }
 menu() {
+  have kdialog || { echo "KDialog is required for menu mode." >&2; return 1; }
   ensure_realm || return 0
-  local choice
-  choice="$(kdialog --title "Kinetix Domain Join" --menu "$(status_domain)
+  local choice domain user
+  choice="$(kdialog --title "$APP" --menu "$(status_domain)
 
 Choose:" join "Join a domain" leave "Leave a domain" status "Show status" quit "Close")" || return 0
   case "$choice" in
-    join) local domain user; domain="$(kdialog --title "Domain" --inputbox "Domain name" "example.com")" || return 0; user="$(kdialog --title "Admin user" --inputbox "Admin user" "admin")" || return 0; pkexec /usr/local/bin/kinetix-domain-join join "$domain" "$user" && kdialog --msgbox "Joined." ;;
-    leave) local domain; domain="$(kdialog --title "Domain" --inputbox "Domain to leave" "")" || return 0; pkexec /usr/local/bin/kinetix-domain-join leave "$domain" && kdialog --msgbox "Left." ;;
+    join)
+      domain="$(kdialog --title "Domain" --inputbox "Enter the domain name" "example.com")" || return 0
+      user="$(kdialog --title "Domain user" --inputbox "Enter the administrator user" "admin")" || return 0
+      pkexec /usr/local/bin/kinetix-domain-join join "$domain" "$user" && kdialog --msgbox "Joined to $domain." ;;
+    leave)
+      domain="$(kdialog --title "Domain" --inputbox "Enter the domain to leave" "")" || return 0
+      kdialog --title "$APP" --warningyesno "Leave domain $domain?" || return 0
+      pkexec /usr/local/bin/kinetix-domain-join leave "$domain" && kdialog --msgbox "Left domain $domain." ;;
     status) kdialog --title "Domain status" --textbox /dev/stdin 600 300 <<<"$(status_domain)" ;;
     quit) return 0 ;;
   esac
 }
 case "${1:-menu}" in
-  --help|-h) usage; exit 0 ;;
+  --help|-h) usage ;;
   status) status_domain ;;
   join) shift; join_domain "$@" ;;
   leave) shift; leave_domain "$@" ;;
