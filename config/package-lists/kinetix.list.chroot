@@ -115,6 +115,7 @@ arduino
 # Administration, accessibility, backup, development and daily utilities
 orca
 onboard
+fontconfig
 fonts-noto
 fonts-noto-color-emoji
 fonts-liberation
