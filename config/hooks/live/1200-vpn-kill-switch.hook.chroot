@@ -1,0 +1,28 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Kinetix VPN kill switch hook.
+set -eu
+
+DISPATCH_DIR=/etc/NetworkManager/dispatcher.d
+mkdir -p "$DISPATCH_DIR"
+
+cat > "$DISPATCH_DIR/10-kinetix-vpn-killswitch" <<'EOF'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+interface="$1"; action="$2"
+if [[ "$action" == "vpn-down" ]]; then
+  if command -v ufw >/dev/null 2>&1; then
+    ufw --force enable
+    ufw default deny outgoing
+    ufw allow out 53/udp
+    ufw allow out on "$interface" 2>/dev/null || true
+  fi
+elif [[ "$action" == "vpn-up" ]]; then
+  if command -v ufw >/dev/null 2>&1; then
+    ufw default allow outgoing
+    ufw reload
+  fi
+fi
+EOF
+chmod +x "$DISPATCH_DIR/10-kinetix-vpn-killswitch"
+echo "Kinetix VPN kill switch installed."
