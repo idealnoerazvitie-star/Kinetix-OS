@@ -30,10 +30,10 @@ kinetix-rice list icons
 kinetix-rice list cursors
 kinetix-rice list fonts
 
-kinetix-rice apply theme Breeze-Dark
-kinetix-rice apply icons Papirus
-kinetix-rice apply cursor Breeze --size 48
-kinetix-rice apply font "JetBrains Mono" --size 11
+kinetix-rice apply theme THEME_NAME
+kinetix-rice apply icons ICON_THEME_NAME
+kinetix-rice apply cursor CURSOR_THEME_NAME --size 48
+kinetix-rice apply font "FONT FAMILY" --size 11
 
 kinetix-rice backup
 kinetix-rice restore ~/.local/share/kinetix/backups/rice-profile-YYYYMMDD-HHMMSS.tar.gz
