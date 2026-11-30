@@ -40,6 +40,10 @@ wireplumber
 firmware-linux
 firmware-linux-nonfree
 firmware-misc-nonfree
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros
+firmware-brcm80211
 firefox-esr
 libreoffice-writer
 libreoffice-calc
