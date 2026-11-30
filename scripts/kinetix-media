@@ -6,7 +6,15 @@ say(){ if have kdialog; then kdialog --title "$APP" --msgbox "$1"; else printf '
 warn(){ if have kdialog; then kdialog --title "$APP" --sorry "$1"; else printf 'Warning: %s\n' "$1" >&2; fi; }
 confirm(){ have kdialog && kdialog --title "$APP" --warningyesno "$1"; }
 terminal(){ have konsole || { warn "Konsole is not installed."; return 1; }; konsole -e "$@"; }
-store(){ if have plasma-discover; then plasma-discover; elif have discover; then discover; else warn "KDE Discover is unavailable."; fi; }
+store(){
+  if have plasma-discover; then exec plasma-discover
+  elif have discover; then exec discover
+  elif have kinetix-bundle-centre; then exec kinetix-bundle-centre
+  elif have synaptic && have pkexec; then exec pkexec synaptic
+  elif have synaptic && have sudo; then exec sudo synaptic
+  else warn "No graphical software manager is installed. Use APT from a terminal."
+  fi
+}
 root(){ if have pkexec; then pkexec "$@"; elif have sudo; then sudo "$@"; else warn "No privilege helper available."; return 1; fi; }
 launch(){ local app="$1" name="$2"; if have "$app"; then exec "$app"; fi; say "$name is not installed. Opening KDE Discover for review."; store; }
 gaming(){
