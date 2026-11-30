@@ -4,6 +4,7 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 CONFIG="$ROOT/auto/config"
 PACKAGES="$ROOT/config/package-lists/kinetix.list.chroot"
 sh -n "$CONFIG"
+[[ ! -e "$ROOT/config/archives/debian-security.list.chroot" && ! -e "$ROOT/config/archives/debian-security.list.binary" ]] || { echo "Do not duplicate security sources already managed by live-build." >&2; exit 1; }
 grep -Fq 'lb config noauto \' "$CONFIG" || { echo "auto/config must call lb config noauto to avoid recursion." >&2; exit 1; }
 for option in '--security true' '--updates true' '--apt-secure true' '--apt-indices true' '--distribution trixie' '--debian-installer live' '--debian-installer-gui true'; do
   grep -Fq -- "$option" "$CONFIG" || { echo "Missing live-build option: $option" >&2; exit 1; }
