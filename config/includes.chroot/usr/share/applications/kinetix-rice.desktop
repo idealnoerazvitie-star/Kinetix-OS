@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Kinetix Rice Studio
+Name[ru]=Студия настройки Kinetix
+Comment=Customize themes, icons, cursors, fonts and desktop profiles
+Comment[ru]=Настройка тем, значков, курсоров, шрифтов и профилей рабочего стола
+Exec=kinetix-rice menu
+Icon=preferences-desktop-theme
+Terminal=false
+Categories=Settings;DesktopSettings;
