@@ -53,6 +53,12 @@ case "${1:-menu}" in
     esac
     ;;
   settings)
+    if ! have systemsettings; then
+      if have xfce4-settings-manager; then exec xfce4-settings-manager
+      elif have lxqt-config; then exec lxqt-config
+      else warn "No desktop settings manager is installed."; exit 1
+      fi
+    fi
     choice="$(kdialog --title "Kinetix Settings" --menu "Open a settings category" \
       all "All system settings" display "Display and monitors" network "Network connections" audio "Audio devices" input "Keyboard and input devices" appearance "Appearance and themes" power "Power management" users "Users and accounts")" || exit 0
     case "$choice" in
