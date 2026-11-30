@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Kinetix Migration Tool
+set -Eeuo pipefail
+command -v kdialog >/dev/null 2>&1 || { echo "kdialog is required." >&2; exit 1; }
+usage() { cat <<'EOF'
+Kinetix Migration Tool - back up + restore user data across distros.
+Usage:
+  kinetix-migrate [--help] [backup <path>|restore <path>|menu]
+EOF
+}
+have() { command -v "$1" >/dev/null 2>&1; }
+backup_to() {
+  local out="$1"
+  [[ -n "$out" ]] || { echo "backup requires an output path." >&2; exit 2; }
+  local tmp; tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+  mkdir -p "$tmp/packages"
+  command -v apt-mark >/dev/null 2>&1 && apt-mark showmanual > "$tmp/packages/apt-manual.txt" 2>/dev/null || true
+  have flatpak && flatpak list --columns=application > "$tmp/packages/flatpak.txt" 2>/dev/null || true
+  mkdir -p "$tmp/dotfiles"
+  for f in .bashrc .zshrc .profile .gitconfig .config/kdeglobals .config/kwinrc .config/dolphinrc .config/konsolerc; do
+    [[ -e "$HOME/$f" ]] && { mkdir -p "$tmp/dotfiles/$(dirname "$f")"; cp -a -- "$HOME/$f" "$tmp/dotfiles/$f"; }
+  done
+  cat > "$tmp/MANIFEST.txt" <<EOF
+Kinetix OS migration backup
+Created: $(date -Is)
+Source host: $(hostname)
+Source user: $USER
+EOF
+  tar -czf "$out" -C "$tmp" .
+  echo "Backup written to $out."
+}
+restore_from() {
+  local in="$1"
+  [[ -n "$in" && -f "$in" ]] || { echo "restore requires an existing input path." >&2; exit 2; }
+  local tmp; tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+  tar -xzf "$in" -C "$tmp"
+  [[ -d "$tmp/dotfiles" ]] && ( cd "$tmp/dotfiles" && find . -type f | while IFS= read -r f; do
+    rel="${f#./}"; target="$HOME/$rel"
+    [[ ! -e "$target" ]] && { mkdir -p "$(dirname "$target")"; cp -a -- "$tmp/dotfiles/$rel" "$target"; }
+  done )
+  echo "Restore complete."
+}
+menu() {
+  local choice
+  choice="$(kdialog --title "Kinetix Migration" --menu "Back up or restore?" backup "Back up to a tarball" restore "Restore from a tarball" quit "Close")" || return 0
+  case "$choice" in
+    backup) local out; out="$(kdialog --title "Save backup as" --getsavefilename "$HOME" "kinetix-migration.tar.gz |Migration tarball")" || return 0; backup_to "$out"; kdialog --msgbox "Backup complete." ;;
+    restore) local in; in="$(kdialog --title "Pick a backup" --getopenfilename "$HOME" "*.tar.gz |Migration tarball")" || return 0; kdialog --title "Confirm" --yesno "Restore from $in?" && { restore_from "$in"; kdialog --msgbox "Restore complete."; } ;;
+    quit) return 0 ;;
+  esac
+}
+case "${1:-menu}" in
+  --help|-h) usage; exit 0 ;;
+  backup) shift; backup_to "$@" ;;
+  restore) shift; restore_from "$@" ;;
+  menu) menu ;;
+  *) usage >&2; exit 2 ;;
+esac

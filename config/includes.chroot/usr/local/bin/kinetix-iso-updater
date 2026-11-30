@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Kinetix ISO Update Notifier
+set -Eeuo pipefail
+command -v kdialog >/dev/null 2>&1 || { echo "kdialog is required." >&2; exit 1; }
+command -v curl >/dev/null 2>&1 || { echo "curl is required." >&2; exit 1; }
+REPO="idealnoerazvitie-star/Kinetix-OS"
+API="https://api.github.com/repos/${REPO}/releases/latest"
+STATE_DIR="${HOME}/.local/state/kinetix"
+STATE_FILE="${STATE_DIR}/last-iso-check"
+usage() { cat <<'EOF'
+Kinetix ISO Update Notifier - checks for new stable ISO releases.
+Usage:
+  kinetix-iso-updater [--help] [check|watch|menu]
+EOF
+}
+current_version() { awk -F= '/^VERSION_ID=/ {gsub(/"/,"",$2); print $2; exit}' /etc/os-release 2>/dev/null || echo "unknown"; }
+latest_release() { curl -fsSL "$API" 2>/dev/null | python3 -c "
+import json, sys
+try:
+    d = json.load(sys.stdin)
+    print(d.get('tag_name',''))
+    print(d.get('html_url',''))
+    print(d.get('published_at',''))
+except Exception:
+    pass
+"; }
+check_once() {
+  local current latest_tag url published
+  current="$(current_version)"
+  local info; info="$(latest_release)"
+  latest_tag="$(echo "$info" | sed -n 1p)"
+  url="$(echo "$info" | sed -n 2p)"
+  published="$(echo "$info" | sed -n 3p)"
+  if [[ -z "$latest_tag" ]]; then echo "Could not fetch latest release info."; return 0; fi
+  echo "Current version: $current"
+  echo "Latest release:  $latest_tag (published $published)"
+  if [[ "$latest_tag" != "$current" && "$latest_tag" != "" ]]; then
+    kdialog --passivepopup "Kinetix OS $latest_tag is available." 30 2>/dev/null || true
+  fi
+  mkdir -p "$STATE_DIR"; date -Is > "$STATE_FILE"
+}
+watch_loop() { while true; do check_once; sleep 86400; done; }
+menu() {
+  local choice
+  choice="$(kdialog --title "Kinetix ISO Updater" --menu "Choose an action:" check "Check now" watch "Start daily watcher" open "Open releases page" quit "Close")" || return 0
+  case "$choice" in
+    check) check_once && kdialog --msgbox "Check complete." ;;
+    watch) nohup /usr/local/bin/kinetix-iso-updater watch >/tmp/kinetix-iso-updater.log 2>&1 & kdialog --msgbox "Watcher started." ;;
+    open) xdg-open "https://github.com/${REPO}/releases" 2>/dev/null || true ;;
+    quit) return 0 ;;
+  esac
+}
+case "${1:-menu}" in
+  --help|-h) usage; exit 0 ;;
+  check) check_once ;;
+  watch) watch_loop ;;
+  menu) menu ;;
+  *) usage >&2; exit 2 ;;
+esac

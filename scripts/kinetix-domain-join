@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Kinetix Domain Join (FreeIPA / Active Directory)
+set -Eeuo pipefail
+command -v kdialog >/dev/null 2>&1 || { echo "kdialog is required." >&2; exit 1; }
+usage() { cat <<'EOF'
+Kinetix Domain Join - join a FreeIPA or AD domain.
+Usage:
+  kinetix-domain-join [--help] [status|join <domain> <user>|leave <domain>|menu]
+EOF
+}
+have() { command -v "$1" >/dev/null 2>&1; }
+ensure_realm() {
+  if ! have realm; then
+    if kdialog --title "Kinetix Domain Join" --yesno "realmd not installed. Install now?"; then
+      pkexec apt-get install -y realmd sssd sssd-tools adcli packagekit
+    else return 1; fi
+  fi
+}
+status_domain() { have realm && realm list 2>&1 || echo "realmd not installed."; }
+join_domain() {
+  local domain="$1" user="$2"
+  [[ "$(id -u)" -ne 0 ]] && { echo "Run with sudo." >&2; exit 1; }
+  realm join --user="$user" "$domain"; echo "Joined to $domain as $user."
+}
+leave_domain() {
+  local domain="$1"
+  [[ "$(id -u)" -ne 0 ]] && { echo "Run with sudo." >&2; exit 1; }
+  realm leave "$domain"; echo "Left domain $domain."
+}
+menu() {
+  ensure_realm || return 0
+  local choice
+  choice="$(kdialog --title "Kinetix Domain Join" --menu "$(status_domain)
+
+Choose:" join "Join a domain" leave "Leave a domain" status "Show status" quit "Close")" || return 0
+  case "$choice" in
+    join) local domain user; domain="$(kdialog --title "Domain" --inputbox "Domain name" "example.com")" || return 0; user="$(kdialog --title "Admin user" --inputbox "Admin user" "admin")" || return 0; pkexec /usr/local/bin/kinetix-domain-join join "$domain" "$user" && kdialog --msgbox "Joined." ;;
+    leave) local domain; domain="$(kdialog --title "Domain" --inputbox "Domain to leave" "")" || return 0; pkexec /usr/local/bin/kinetix-domain-join leave "$domain" && kdialog --msgbox "Left." ;;
+    status) kdialog --title "Domain status" --textbox /dev/stdin 600 300 <<<"$(status_domain)" ;;
+    quit) return 0 ;;
+  esac
+}
+case "${1:-menu}" in
+  --help|-h) usage; exit 0 ;;
+  status) status_domain ;;
+  join) shift; join_domain "$@" ;;
+  leave) shift; leave_domain "$@" ;;
+  menu) menu ;;
+  *) usage >&2; exit 2 ;;
+esac
