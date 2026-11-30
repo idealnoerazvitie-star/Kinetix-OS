@@ -32,7 +32,7 @@ kinetix-rice list fonts
 
 kinetix-rice apply theme Breeze-Dark
 kinetix-rice apply icons Papirus
-kinetix-rice apply cursor Breeze 48
+kinetix-rice apply cursor Breeze --size 48
 kinetix-rice apply font "JetBrains Mono" --size 11
 
 kinetix-rice backup
