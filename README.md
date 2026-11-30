@@ -143,13 +143,15 @@ sudo apt update
 sudo apt install live-build debootstrap xorriso squashfs-tools
 ```
 
-Then run:
+Build the edition you want (the script requests sudo when needed):
 
 ```sh
-sudo ./scripts/build-iso.sh
+KINETIX_EDITION=x32 ./scripts/build-iso.sh  # 32-bit LXQt Lite, Debian 12
+KINETIX_EDITION=x86 ./scripts/build-iso.sh  # 32-bit Xfce Standard, Debian 12
+KINETIX_EDITION=x64 ./scripts/build-iso.sh  # 64-bit KDE Plasma, Debian 13
 ```
 
-The build downloads packages from Debian repositories and may take a while. For manual ISO inspection, install xorriso and the optional inspection tools used by `scripts/verify-iso.sh`, then run:
+The resulting files are written to `dist/Kinetix-OS-x32.iso`, `dist/Kinetix-OS-x86.iso` and `dist/Kinetix-OS-x64.iso`. The build downloads packages from Debian repositories and may take a while. For manual ISO inspection, install xorriso and the optional inspection tools used by `scripts/verify-iso.sh`, then run:
 
 ```sh
 bash scripts/verify-iso.sh path/to/image.iso
