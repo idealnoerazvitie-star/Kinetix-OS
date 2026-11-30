@@ -16,8 +16,10 @@ GRUB_INIT_TUNE="480 440 1"
 EOF
 fi
 
-if command -v update-grub >/dev/null 2>&1; then
+if command -v update-grub >/dev/null 2>&1 && [ -d /boot/grub ]; then
   update-grub
+else
+  echo "GRUB is not installed in the image chroot; audio cue will be applied only if GRUB is installed later."
 fi
 
 echo "Kinetix boot audio cue configured."
