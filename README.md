@@ -33,10 +33,11 @@ Kinetix OS is being prepared in three PC editions. Choose the image that matches
 
 No Linux distribution can be guaranteed to work on every PC. Wi-Fi, graphics, audio, UEFI/BIOS and suspend support depend on exact hardware and still need device testing.
 
-## Desktop
+## Desktop environments
 
-- KDE Plasma desktop and SDDM login manager
-- Papirus icon theme with Breeze widgets and window styling
+- **x32 Lite:** LXQt desktop with LightDM, selected to keep the low-memory edition lightweight.
+- **x86 Standard:** Xfce desktop with LightDM for a traditional 32-bit desktop.
+- **x64:** KDE Plasma desktop and SDDM login manager, with Papirus icons and Breeze styling.
 - Dolphin, Konsole, KDE Discover, System Settings and KDE Connect
 - Reference-inspired Plasma layout: top system/menu panel, bottom application dock, desktop shortcuts and virtual desktop pager
 - Original blue Kinetix alpine-lake wallpaper enabled by default
