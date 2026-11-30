@@ -1,44 +1,390 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#061a3b"><title>Kinetix OS — попробуй рабочий стол</title>
+<!--
+  Kinetix OS - project landing page.
+
+  A simple content landing page that mirrors the README. It does NOT
+  include an interactive desktop mockup, app icons, a taskbar, or
+  sample windows - the real OS is the only honest preview. Download
+  the ISO or browse the source to see the actual desktop.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1f1f1f">
+<meta name="description" content="Kinetix OS - an early Debian Trixie-based Linux distribution for amd64 computers with KDE Plasma, Papirus icons and Breeze styling.">
+<title>Kinetix OS - Debian Trixie + KDE Plasma</title>
 <style>
-:root{color-scheme:dark;--glass:rgba(8,23,48,.76);--line:rgba(255,255,255,.18);--blue:#1685ff}*{box-sizing:border-box}body{margin:0;background:#06152e;color:#f5f8ff;font:15px Inter,"Segoe UI",system-ui,sans-serif;min-height:100vh}a{color:inherit;text-decoration:none}button{font:inherit;color:inherit;cursor:pointer}.hero{padding:34px max(22px,calc((100vw - 1180px)/2)) 28px;background:linear-gradient(110deg,#06152f,#0d3672 70%,#06152f);display:flex;align-items:center;justify-content:space-between;gap:22px}.brand{font-weight:800;font-size:21px;letter-spacing:-.04em}.brand b{color:#68baff}.hero p{color:#d5e7ff;margin:8px 0 0;max-width:620px}.actions{display:flex;gap:10px;flex-wrap:wrap}.btn{border:1px solid #6ab8ff;background:#1679df;border-radius:9px;padding:11px 15px;font-weight:650}.btn.ghost{background:rgba(255,255,255,.08);border-color:var(--line)}main{max-width:1240px;margin:auto;padding:24px 20px 60px}.eyebrow{color:#82c4ff;text-transform:uppercase;letter-spacing:.15em;font-size:11px;font-weight:750}.intro{display:flex;justify-content:space-between;align-items:end;gap:20px;margin:10px 0 16px}.intro h1{font-size:clamp(26px,4vw,42px);letter-spacing:-.05em;margin:0}.intro p{color:#c1d4ee;margin:0;max-width:490px}.screen{position:relative;aspect-ratio:16/9;min-height:420px;max-height:720px;overflow:hidden;border:1px solid rgba(255,255,255,.25);border-radius:16px;box-shadow:0 24px 90px #0009;background:radial-gradient(ellipse at 78% 60%,#2e83d7 0,#123e7c 34%,transparent 65%),linear-gradient(120deg,#06132c,#0b2c63 58%,#071b3a)}.screen:before{content:"";position:absolute;inset:-20% 30% -20% -22%;border:13px solid #1979f5;border-radius:48%;transform:rotate(-27deg);box-shadow:0 0 0 2px #9bd1ff55,0 0 65px #1685ff88}.screen:after{content:"";position:absolute;inset:0;background:linear-gradient(160deg,transparent 58%,#03152e 59%,#061a3b 100%);clip-path:polygon(43% 74%,66% 57%,78% 35%,88% 46%,100% 38%,100% 100%,40% 100%);opacity:.75;pointer-events:none}.mountains{position:absolute;right:0;bottom:15%;width:60%;height:43%;background:linear-gradient(145deg,#e7f4ff 0 8%,#8cbbe7 8% 22%,#1c5289 22% 50%,#071d3d 50%);clip-path:polygon(0 100%,17% 55%,28% 68%,49% 8%,62% 43%,73% 20%,100% 70%,100% 100%);filter:drop-shadow(0 5px 10px #001)}.lake{position:absolute;right:0;bottom:0;width:62%;height:23%;background:linear-gradient(#2465a0,#06152e);clip-path:polygon(0 22%,100% 0,100% 100%,0 100%)}.logo{position:absolute;z-index:2;left:36%;top:42%;transform:translateY(-50%);display:flex;align-items:center;gap:18px;text-shadow:0 3px 25px #0019}.mark{font-size:clamp(40px,6vw,82px);font-weight:900;color:#f5faff;letter-spacing:-.12em}.logo .word{font-size:clamp(25px,4vw,54px);font-weight:650;letter-spacing:-.05em}.logo small{display:block;font-size:clamp(11px,1.5vw,20px);color:#d9ebff;letter-spacing:.02em;font-weight:400}.top{position:absolute;z-index:5;left:0;right:0;top:0;height:34px;background:#061326c9;border-bottom:1px solid #ffffff20;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:12px}.top button,.dock button,.desktop button,.menu button,.window button{border:0;background:transparent}.top .left,.top .right{display:flex;align-items:center;gap:16px}.desktop{position:absolute;z-index:4;left:14px;top:52px;bottom:70px;width:min(300px,27%);display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:min-content;gap:12px 5px;align-content:start}.app{display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px;border-radius:9px;font-size:clamp(10px,1vw,13px);text-shadow:0 1px 3px #001}.app:hover{background:#ffffff20}.app .ico{font-size:clamp(25px,3.1vw,43px);height:48px;display:grid;place-items:center;filter:drop-shadow(0 3px 4px #0007)}.dock{position:absolute;z-index:7;left:0;right:0;bottom:0;height:64px;background:#d8e8ff24;border-top:1px solid #ffffff38;backdrop-filter:blur(18px);display:flex;align-items:center;justify-content:center;gap:clamp(5px,1.6vw,22px);padding:5px 14px}.dock button{font-size:clamp(21px,2.7vw,34px);width:clamp(30px,4vw,48px);height:48px;border-radius:9px}.dock button:hover{background:#ffffff2b;transform:translateY(-3px)}.dock .spacer{height:36px;width:1px;background:#ffffff80}.pages{margin-left:auto;display:flex;gap:5px}.pages button{font-size:14px;background:#ffffff20}.pages button.active{background:#197cf4}.menu{display:none;position:absolute;z-index:12;top:40px;left:8px;width:250px;padding:10px;background:#0b1c36f2;border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 50px #0009}.menu.open{display:block}.menu button{display:block;width:100%;text-align:left;padding:9px;border-radius:7px}.menu button:hover{background:#ffffff18}.window{display:none;position:absolute;z-index:10;left:34%;top:20%;width:min(470px,60%);min-height:190px;background:#e9f0fa;color:#15243b;border:1px solid #fff;border-radius:12px;box-shadow:0 20px 70px #0009;overflow:hidden}.window.open{display:block}.window header{background:#d2e1f5;padding:10px 13px;display:flex;justify-content:space-between;font-weight:700}.window header button{color:#263c5c}.window .body{padding:18px;line-height:1.5}.window .body p{margin:0 0 12px}.window .body button{background:#176fd0;color:white;padding:8px 12px;border-radius:7px}.below{display:grid;grid-template-columns:1.2fr 1fr;gap:18px;margin-top:18px}.panel{background:#0c2344;border:1px solid #ffffff1c;border-radius:13px;padding:19px}.panel h2{margin:0 0 8px;font-size:19px}.panel p,.panel li{color:#c0d3ed;line-height:1.6}.platforms{display:flex;gap:8px;flex-wrap:wrap}.platforms span{padding:7px 10px;border:1px solid #ffffff26;border-radius:8px;color:#dcecff}.note{color:#9fb6d6;font-size:13px;margin-top:10px}.status{color:#9dd4ff;font-size:12px}@media(max-width:760px){.hero{align-items:flex-start;flex-direction:column}.intro{display:block}.intro p{margin-top:8px}.below{grid-template-columns:1fr}.screen{min-height:450px;aspect-ratio:4/5}.desktop{width:42%;grid-template-columns:repeat(2,1fr)}.logo{left:39%;top:45%}.window{left:20%;width:75%}.dock{gap:3px}.dock button{font-size:22px;width:28px}.top .right{gap:7px}.top{font-size:10px}}
-</style></head><body>
-<div class="hero"><div><div class="brand">◢ Kinetix <b>OS</b></div><p>Попробуй рабочий стол Kinetix OS прямо в браузере и посмотри доступные ISO-релизы.</p></div><div class="actions"><a class="btn" href="https://github.com/idealnoerazvitie-star/Kinetix-OS/releases">ISO-релизы</a><a class="btn ghost" href="https://github.com/idealnoerazvitie-star/Kinetix-OS">Исходный код</a></div></div>
-<main><div class="eyebrow">Интерактивная демоверсия</div><div class="intro"><h1>Это Kinetix OS в браузере</h1><p>Нажимай на значки, открывай меню и попробуй сменить обои. Это демонстрация интерфейса, не полноценная виртуальная машина.</p></div>
-<div class="screen" id="screen" aria-label="Интерактивный макет рабочего стола Kinetix OS">
-<div class="top"><div class="left"><button id="menuToggle">◢ K</button><button id="menuToggle2">Приложения⌄</button><button onclick="showApp('Места','Домашняя папка, документы и подключённые диски.')">Места⌄</button></div><div class="right"><span>♟</span><span>▤</span><span>◖))</span><span>◉</span><span>▣</span><span id="clock" aria-live="off"></span><button onclick="showApp('Завершение работы','В настоящей ОС здесь находятся системные действия.')">⏻</button></div></div>
-<div class="menu" id="menu"><button onclick="showApp('Интернет','Firefox · Chromium · Telegram · Discord')">🌐 Интернет</button><button onclick="showApp('Офис','LibreOffice · Okular · Thunderbird')">📄 Офис</button><button onclick="showApp('Графика и видео','GIMP · Krita · Blender · OBS · VLC')">🎨 Графика и мультимедиа</button><button onclick="showApp('Игры','Steam · Lutris · RetroArch · DOSBox')">🎮 Игры</button><button onclick="showApp('Настройки','Настройки настоящей системы доступны в KDE System Settings.')">⚙ Настройки</button></div>
-<div class="desktop" id="desktop">
-<button class="app" onclick="showApp('Домашняя папка','В реальной системе здесь открывается файловый менеджер Dolphin.')"><span class="ico">📁</span>Домашняя папка</button>
-<button class="app" onclick="showApp('Firefox','Демонстрационный запуск приложения. В браузерной демоверсии программы ОС не запускаются.')"><span class="ico">🦊</span>Firefox</button>
-<button class="app" onclick="showApp('Chromium','Демонстрационный ярлык Chromium.')"><span class="ico">🌐</span>Chromium</button>
-<button class="app" onclick="showApp('Корзина','Корзина рабочего стола.')"><span class="ico">🗑️</span>Корзина</button>
-<button class="app" onclick="showApp('LibreOffice','Офисный пакет для документов и таблиц.')"><span class="ico">📄</span>LibreOffice</button>
-<button class="app" onclick="showApp('Steam','Игровая платформа. Нужна установка и авторизация.')"><span class="ico">🎮</span>Steam</button>
-<button class="app" onclick="showApp('GIMP','Редактор изображений.')"><span class="ico">🖌️</span>GIMP</button>
-<button class="app" onclick="showApp('Krita','Цифровая живопись и иллюстрация.')"><span class="ico">🎨</span>Krita</button>
-<button class="app" onclick="showApp('Blender','3D-моделирование и анимация.')"><span class="ico">🔶</span>Blender</button>
-<button class="app" onclick="showApp('VLC','Медиаплеер.')"><span class="ico">🍊</span>VLC</button>
-<button class="app" onclick="showApp('OBS Studio','Запись экрана и стриминг.')"><span class="ico">🎥</span>OBS Studio</button>
-<button class="app" onclick="showApp('Discord','Голосовая связь и сообщества.')"><span class="ico">💬</span>Discord</button>
-<button class="app" onclick="showApp('Minecraft','Для запуска нужна отдельная лицензия и установка Minecraft.')"><span class="ico">🟩</span>Minecraft</button>
-<button class="app" onclick="showApp('GTA San Andreas','Нужна собственная лицензионная копия игры.')"><span class="ico">🎮</span>GTA San Andreas</button>
-<button class="app" onclick="showApp('GTA Vice City','Нужна собственная лицензионная копия игры.')"><span class="ico">🎮</span>GTA Vice City</button>
-</div><div class="lake"></div><div class="mountains"></div><div class="logo"><span class="mark">◢K</span><div><div class="word">Kinetix <b style="color:#69baff">OS</b></div><small>Open. Fast. Powerful.</small></div></div>
-<div class="window" id="window"><header><span id="winTitle">Приложение</span><button onclick="closeApp()">✕</button></header><div class="body" id="winBody"></div></div>
-<div class="dock"><button onclick="showApp('Меню приложений','Открой меню приложений в верхнем левом углу.')">⠿</button><span class="spacer"></span><button onclick="showApp('Файлы','Файловый менеджер Dolphin.')">📁</button><button onclick="showApp('Терминал','Konsole — терминал Linux.')">▣</button><button onclick="showApp('Настройки','KDE System Settings.')">⚙️</button><button onclick="showApp('Firefox','Браузер Firefox.')">🦊</button><button onclick="showApp('Chromium','Браузер Chromium.')">🌐</button><button onclick="showApp('Steam','Игровая платформа Steam.')">🎮</button><button onclick="showApp('Discord','Discord.')">💬</button><button onclick="showApp('VLC','Медиаплеер VLC.')">🍊</button><button onclick="showApp('LibreOffice','Офисный пакет.')">📄</button><button onclick="changeWallpaper()">🖼️</button><span class="pages"><button class="active" onclick="setPage(1,this)">1</button><button onclick="setPage(2,this)">2</button></span></div></div>
-<div class="below"><section class="panel"><h2>Настоящая Kinetix OS</h2><p>Это отдельный Debian-based Linux-дистрибутив с KDE Plasma. Его можно загрузить с USB или запустить в виртуальной машине. В браузере показан только интерактивный макет интерфейса.</p><div class="actions"><a class="btn" href="https://github.com/idealnoerazvitie-star/Kinetix-OS/releases">ISO-релизы</a><a class="btn ghost" href="https://github.com/idealnoerazvitie-star/Kinetix-OS/blob/main/docs/install-on-windows-macos-linux.md">Установка на ПК</a></div></section>
-<section class="panel"><h2>На каких системах попробовать</h2><div class="platforms"><span>Windows 10/11</span><span>macOS</span><span>Linux</span></div><p>Для Windows, macOS и Linux — запуск в VirtualBox/VMware/UTM из ISO. Нативная установка Kinetix как замены Windows или macOS не поддерживается. Для Apple Silicon пока нет проверенного ARM64-образа.</p><div class="note">Демо не запускает настоящие приложения и не имеет доступа к файлам компьютера.</div></section></div></main>
-<script>
-const menu=document.getElementById('menu'),win=document.getElementById('window');
-const clock=document.getElementById('clock');
-function updateClock(){clock.textContent=new Intl.DateTimeFormat('ru-RU',{weekday:'short',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date())}
-updateClock();setInterval(updateClock,30000);
-function showApp(title,desc){document.getElementById('winTitle').textContent=title;document.getElementById('winBody').innerHTML='<p>'+desc+'</p><p><b>Kinetix OS Web Demo</b> · интерактивный макет</p><button onclick="closeApp()">Понятно</button>';win.classList.add('open');menu.classList.remove('open')}
-function closeApp(){win.classList.remove('open')}
-function toggleMenu(){menu.classList.toggle('open')}
-document.getElementById('menuToggle').addEventListener('click',toggleMenu);document.getElementById('menuToggle2').addEventListener('click',toggleMenu);
-function changeWallpaper(){const colors=[['#06152e','#176bd0'],['#17223c','#447c8c'],['#171b3c','#6c4db1'],['#102d27','#2d8065']];const i=(Number(document.body.dataset.wall||0)+1)%colors.length;document.body.dataset.wall=i;document.getElementById('screen').style.background='radial-gradient(ellipse at 78% 60%,'+colors[i][1]+' 0, '+colors[i][0]+' 70%)';showApp('Обои изменены','В демоверсии показана смена цветовой темы. Настоящая Kinetix OS позволяет выбрать файл изображения.')}
-function setPage(n,el){document.querySelectorAll('.pages button').forEach(b=>b.classList.remove('active'));el.classList.add('active');showApp('Рабочий стол '+n,'Переключение виртуального рабочего стола показано в демонстрационном режиме.')}
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeApp();menu.classList.remove('open')}})
-</script></body></html>
+:root {
+  color-scheme: dark;
+  --bg:        #1f1f1f;
+  --panel:     #2b2b2b;
+  --panel-2:   #383838;
+  --text:      #f3f3f3;
+  --text-mute: #9a9a9a;
+  --text-dim:  #5a5a5a;
+  --line:      #2d2d2d;
+  --accent:    #4cc2ff;
+  --radius:    8px;
+  --radius-lg: 12px;
+  --max:       880px;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.6 "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code {
+  font-family: "JetBrains Mono", "Fira Code", "Consolas", monospace;
+  font-size: 0.92em;
+  background: var(--panel);
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: var(--text);
+}
+pre {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  overflow-x: auto;
+  font-size: 13px;
+  line-height: 1.5;
+}
+pre code { background: transparent; padding: 0; }
+
+header {
+  border-bottom: 1px solid var(--line);
+  padding: 24px max(20px, calc((100vw - var(--max)) / 2));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 600;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+.brand .tile {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: var(--panel);
+  display: grid;
+  place-items: center;
+}
+.brand .tile svg { width: 20px; height: 20px; }
+.brand b { color: var(--accent); font-weight: 600; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--panel-2);
+  background: var(--panel);
+  color: var(--text);
+  border-radius: var(--radius);
+  padding: 9px 14px;
+  font-weight: 500;
+  font-size: 13px;
+  text-decoration: none;
+}
+.btn:hover { background: var(--panel-2); text-decoration: none; }
+.btn.primary { background: var(--accent); color: #000; border-color: var(--accent); }
+.btn.primary:hover { background: #6fd0ff; }
+
+main {
+  max-width: var(--max);
+  margin: 0 auto;
+  padding: 40px 20px 80px;
+}
+section { margin-bottom: 48px; }
+h1 {
+  font-size: clamp(28px, 4vw, 40px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin: 0 0 12px;
+}
+h2 {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0 0 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+p { margin: 0 0 14px; color: var(--text-mute); }
+p.lead { font-size: 17px; color: var(--text); }
+ul { margin: 0 0 14px; padding-left: 22px; }
+li { margin-bottom: 6px; color: var(--text-mute); }
+li::marker { color: var(--text-dim); }
+strong { color: var(--text); font-weight: 600; }
+
+.tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 16px 0 0;
+}
+.tags span {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 4px 10px;
+  font-size: 12px;
+  color: var(--text-mute);
+}
+
+.note {
+  background: var(--panel);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  padding: 14px 16px;
+  margin: 20px 0;
+  font-size: 14px;
+  color: var(--text-mute);
+}
+.note strong { color: var(--text); }
+
+footer {
+  border-top: 1px solid var(--line);
+  padding: 24px max(20px, calc((100vw - var(--max)) / 2));
+  color: var(--text-dim);
+  font-size: 13px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+footer a { color: var(--text-mute); }
+
+@media (max-width: 640px) {
+  header { flex-direction: column; align-items: flex-start; }
+  .actions { width: 100%; }
+  .btn { flex: 1; justify-content: center; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="tile">
+      <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+        <path d="M 18 48 L 18 16 L 25 16 L 25 30 L 39 16 L 49 16 L 32 33 L 51 48 L 41 48 L 25 34 L 25 48 Z" fill="#4cc2ff"/>
+      </svg>
+    </span>
+    Kinetix <b>OS</b>
+  </div>
+  <div class="actions">
+    <a class="btn primary" href="https://github.com/idealnoerazvitie-star/Kinetix-OS/releases">Download ISO</a>
+    <a class="btn" href="https://github.com/idealnoerazvitie-star/Kinetix-OS">Source code</a>
+    <a class="btn" href="https://github.com/idealnoerazvitie-star/Kinetix-OS/blob/main/docs/install-on-windows-macos-linux.md">Install guide</a>
+  </div>
+</header>
+
+<main>
+
+  <section>
+    <h1>Kinetix OS</h1>
+    <p class="lead">
+      An early Debian Trixie-based Linux distribution for amd64 computers.
+      KDE Plasma desktop, Papirus application icons, Breeze styling, and
+      real Linux applications.
+    </p>
+    <div class="tags">
+      <span>Debian Trixie</span>
+      <span>KDE Plasma</span>
+      <span>amd64 / x86-64</span>
+      <span>Papirus icons</span>
+      <span>Breeze styling</span>
+      <span>SDDM</span>
+      <span>ARM64 (experimental)</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>What is Kinetix OS?</h2>
+    <p>
+      Kinetix OS is an early-stage Debian Trixie-based Linux
+      distribution for amd64 computers. It uses KDE Plasma as the
+      desktop environment, Papirus icons, and Breeze styling. The
+      project emphasises real Linux applications rather than emoji
+      tiles or generated-looking logos, and ships a Kinetix Desktop
+      Suite of GUI tools for system management, hardware support, and
+      software bundle installation.
+    </p>
+    <p>
+      The primary release target is <strong>amd64 / x86-64</strong>.
+      An experimental ARM64 build path exists via
+      <code>KINETIX_ARCH=arm64</code> in <code>scripts/build-iso.sh</code>,
+      but no ARM64 hardware is certified yet.
+    </p>
+    <div class="note">
+      <strong>Not a Windows/macOS replacement.</strong>
+      Kinetix OS is a Linux distribution, not an application you can
+      install on top of Windows or macOS. Run it from USB or in a VM
+      (VirtualBox, VMware, UTM) to try it without changing your
+      primary OS.
+    </div>
+  </section>
+
+  <section>
+    <h2>Desktop</h2>
+    <ul>
+      <li>KDE Plasma desktop and SDDM login manager</li>
+      <li>Papirus icon theme with Breeze widgets and window styling</li>
+      <li>Dolphin, Konsole, KDE Discover, System Settings and KDE Connect</li>
+      <li>Top system/menu panel, bottom application dock, desktop shortcuts and virtual desktop pager</li>
+      <li>Original Kinetix wallpaper enabled by default</li>
+      <li>Native Change Wallpaper launcher for selecting and applying desktop images</li>
+      <li>NetworkManager, Bluetooth, PipeWire audio, printing and firmware packages</li>
+    </ul>
+    <p>
+      The desktop uses upstream application icons rather than emoji
+      tiles or generated-looking logos.
+    </p>
+  </section>
+
+  <section>
+    <h2>Kinetix Desktop Suite</h2>
+    <p>
+      Open <strong>Kinetix Control Centre</strong> from the application
+      menu, or run <code>kinetix-suite menu</code>. The suite integrates:
+    </p>
+    <ul>
+      <li><strong>Kinetix Control Centre</strong> - unified menu for updates, package repair, hostname, timezone, SSH, network, Bluetooth, audio, display, diagnostics and software bundles.</li>
+      <li><strong>Kinetix Welcome</strong> - first-login guide with optional desktop personalization, software selection, and security guidance.</li>
+      <li><strong>Kinetix Software Centre</strong> - graphical front end for the optional software bundles.</li>
+      <li><strong>Kinetix Install Check</strong> - read-only pre-installation inventory of architecture, CPU, memory, boot mode, Secure Boot, graphics/network devices and storage.</li>
+      <li><strong>Kinetix Hardware Report</strong> - read-only device-tree, GPIO, I2C, SPI, camera, network, audio and graphics inventory.</li>
+      <li><strong>Kinetix Appearance</strong> - Kinetix Dark and Light presets with blue accents.</li>
+      <li><strong>Kinetix System</strong> - read-only system report in Konsole or stdout.</li>
+      <li><strong>Kinetix Imager</strong> - launches the upstream Raspberry Pi Imager if installed, or opens its official download page.</li>
+      <li><strong>Kinetix Pi Config</strong> - configure I2C, SPI, UART, 1-Wire, camera auto-detection and onboard audio on Raspberry Pi hardware.</li>
+      <li><strong>Kinetix Power Profile</strong> - kdialog front end for powerprofilesctl.</li>
+      <li><strong>Kinetix Config History</strong> - system configuration history.</li>
+      <li><strong>Kinetix Bundle / Bundle Metadata / Bundle Centre</strong> - software bundle management tools.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Software bundles</h2>
+    <p>
+      Optional bundles cover productivity, internet, creative work,
+      multimedia, development, electronics/maker projects, science and
+      education, security learning, gaming, accessibility and system
+      maintenance. Install with:
+    </p>
+    <pre><code>sudo kinetix-bundle gaming
+sudo kinetix-bundle --list
+sudo kinetix-bundle --dry-run creative</code></pre>
+    <p>
+      The installer supports Debian packages and Flatpak applications.
+      Flathub is added only when a user explicitly installs a bundle
+      that contains Flatpak apps.
+    </p>
+  </section>
+
+  <section>
+    <h2>Raspberry Pi and embedded hardware</h2>
+    <p>
+      Kinetix includes an optional Debian-based Raspberry Pi development
+      bundle for GPIO Zero, libgpiod, I2C, SPI, camera and Video4Linux
+      tooling:
+    </p>
+    <pre><code>sudo kinetix-bundle raspberry-pi
+sudo kinetix-hardware-report</code></pre>
+    <p>
+      On supported Raspberry Pi hardware, <strong>Kinetix Control
+      Centre &rarr; Enable Raspberry Pi hardware interfaces</strong>
+      (or <code>kinetix-pi-config</code>) can configure I2C, SPI,
+      UART, 1-Wire, camera auto-detection and onboard audio. It backs
+      up the boot configuration before editing and requires a reboot.
+    </p>
+    <div class="note">
+      <strong>Hardware support warning:</strong> these tools do not by
+      themselves make the current ISO bootable on every Raspberry Pi.
+      Board-specific firmware, bootloader, kernel, device trees,
+      overlays, camera tuning and model-specific testing are still
+      required. The ARM64 image remains experimental.
+    </div>
+  </section>
+
+  <section>
+    <h2>Build a bootable ISO</h2>
+    <p>On Debian, install build tools:</p>
+    <pre><code>sudo apt update
+sudo apt install live-build debootstrap xorriso squashfs-tools</code></pre>
+    <p>Then run:</p>
+    <pre><code>sudo ./scripts/build-iso.sh</code></pre>
+    <p>
+      The build downloads packages from Debian repositories and may
+      take a while. To test an ISO locally, install qemu-system-x86,
+      qemu-utils, xorriso, socat, procps, python3-pil and
+      tesseract-ocr, then run:
+    </p>
+    <pre><code>bash scripts/verify-iso.sh path/to/image.iso</code></pre>
+    <p>
+      GitHub Actions validates package availability, dependencies,
+      shell scripts and Debian Live configuration, then builds the ISO
+      and attempts a BIOS-mode QEMU boot test. Workflow artifacts are
+      retained for 14 days.
+    </p>
+  </section>
+
+  <section>
+    <h2>Hardware and release status</h2>
+    <p>
+      Kinetix is an early project, not yet a fully qualified
+      replacement for Linux Mint or Zorin OS. The primary release
+      target is amd64; ARM64 is experimental and Raspberry Pi hardware
+      is not yet certified. Physical hardware, installer partitioning,
+      Wi-Fi, Bluetooth, audio, graphics acceleration, suspend/resume
+      and game compatibility still require manual testing. SHA-256
+      checksums detect accidental corruption but are not publisher
+      signatures.
+    </p>
+  </section>
+
+  <section>
+    <h2>Documentation</h2>
+    <ul>
+      <li><a href="https://github.com/idealnoerazvitie-star/Kinetix-OS/blob/main/docs/install-on-windows-macos-linux.md">Install guide (Windows / macOS / Linux)</a></li>
+      <li><a href="https://github.com/idealnoerazvitie-star/Kinetix-OS/blob/main/docs/app-bundles.md">Software bundles</a></li>
+      <li><a href="https://github.com/idealnoerazvitie-star/Kinetix-OS/blob/main/docs/roadmap.md">Roadmap</a></li>
+      <li><a href="https://github.com/idealnoerazvitie-star/Kinetix-OS/blob/main/docs/hardware-testing.md">Hardware testing plan</a></li>
+      <li><a href="https://github.com/idealnoerazvitie-star/Kinetix-OS/blob/main/docs/arm64-build.md">ARM64 build status</a></li>
+      <li><a href="https://github.com/idealnoerazvitie-star/Kinetix-OS/blob/main/docs/distro-inspired-features.md">Distro-inspired features</a></li>
+      <li><a href="https://github.com/idealnoerazvitie-star/Kinetix-OS/blob/main/docs/performance.md">Performance configuration</a></li>
+      <li><a href="https://github.com/idealnoerazvitie-star/Kinetix-OS/blob/main/SECURITY.md">Security policy</a></li>
+      <li><a href="https://github.com/idealnoerazvitie-star/Kinetix-OS/blob/main/CONTRIBUTING.md">Contributing guide</a></li>
+    </ul>
+  </section>
+
+</main>
+
+<footer>
+  <div>Kinetix OS &middot; Debian Trixie + KDE Plasma</div>
+  <div>
+    <a href="https://github.com/idealnoerazvitie-star/Kinetix-OS">GitHub</a>
+    &middot;
+    <a href="https://github.com/idealnoerazvitie-star/Kinetix-OS/releases">Releases</a>
+    &middot;
+    <a href="https://github.com/idealnoerazvitie-star/Kinetix-OS/issues">Issues</a>
+  </div>
+</footer>
+
+</body>
+</html>
