@@ -38,10 +38,9 @@ No Linux distribution can be guaranteed to work on every PC. Wi-Fi, graphics, au
 - **x32 Lite:** LXQt desktop with LightDM, selected to keep the low-memory edition lightweight.
 - **x86 Standard:** Xfce desktop with LightDM for a traditional 32-bit desktop.
 - **x64:** KDE Plasma desktop and SDDM login manager, with Papirus icons and Breeze styling.
-- Dolphin, Konsole, KDE Discover, System Settings and KDE Connect
-- Reference-inspired Plasma layout: top system/menu panel, bottom application dock, desktop shortcuts and virtual desktop pager
-- Original blue Kinetix alpine-lake wallpaper enabled by default
-- Native Change Wallpaper launcher for selecting and applying desktop images
+- The x64 edition includes Dolphin, Konsole, KDE Discover, System Settings and KDE Connect; LXQt and Xfce editions use their native file managers and panels
+- The reference-inspired Plasma layout, top panel, bottom dock and virtual desktop pager are part of the x64 edition
+- The Kinetix wallpaper is included and can be selected in desktop settings
 - NetworkManager, Bluetooth, PipeWire audio, printing and firmware packages
 
 The installed desktop uses upstream application icons rather than emoji tiles or generated-looking logos. The HTML page in this repository is an interactive browser mock-up; it does not run Linux applications or access the host computer.
