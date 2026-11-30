@@ -82,6 +82,7 @@ jobs:
       - name: Resolve all base and optional bundle packages
         run: |
           docker run --rm --network host \
+            -v /etc/resolv.conf:/etc/resolv.conf:ro \
             -v "$GITHUB_WORKSPACE:/work" \
             -w /work \
             debian:trixie \
@@ -91,7 +92,7 @@ jobs:
                 sed -i "s/^Components: main$/Components: main contrib non-free non-free-firmware/" /etc/apt/sources.list.d/debian.sources
               fi
               dpkg --add-architecture i386
-              apt-get update
+              apt-get -o Acquire::Retries=3 update
               apt-get install -y --no-install-recommends python3-yaml
               bash tests/test-package-dependencies.sh
             '
@@ -107,6 +108,7 @@ jobs:
       - name: Resolve x32 Lite and x86 Standard package profiles
         run: |
           docker run --rm --network host --platform linux/386 \
+            -v /etc/resolv.conf:/etc/resolv.conf:ro \
             -v "$GITHUB_WORKSPACE:/work" \
             -w /work \
             debian:bookworm \
