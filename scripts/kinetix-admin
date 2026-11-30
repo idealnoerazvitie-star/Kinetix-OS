@@ -1,74 +1,141 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-[[ "$(id -u)" -eq 0 ]] || { echo "This helper must run as root via pkexec." >&2; exit 1; }
+
+ZONEINFO_DIR=/usr/share/zoneinfo
+
+usage() {
+  cat <<'EOF'
+Kinetix privileged system helper
+Usage:
+  kinetix-admin set-hostname HOSTNAME
+  kinetix-admin set-timezone REGION/CITY
+  kinetix-admin enable-ssh
+  kinetix-admin disable-ssh
+  kinetix-admin system-update
+  kinetix-admin repair-packages
+  kinetix-admin set-pi-interface FEATURE enable|disable
+
+FEATURE: i2c, spi, uart, onewire, camera, audio
+EOF
+}
+
 action="${1:-}"
+[[ "$action" == --help || "$action" == -h || "$action" == help ]] && { usage; exit 0; }
+[[ "$(id -u)" -eq 0 ]] || { echo "This helper must run as root via pkexec." >&2; exit 1; }
+
 value="${2:-}"
 case "$action" in
   set-hostname)
-    [[ "$value" =~ ^[a-zA-Z0-9][a-zA-Z0-9-]{0,61}[a-zA-Z0-9]$ || "$value" =~ ^[a-zA-Z0-9]$ ]] || { echo "Invalid hostname." >&2; exit 2; }
+    [[ "$value" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]] || {
+      echo "Invalid hostname. Use 1–63 letters, numbers or interior hyphens." >&2
+      exit 2
+    }
+    command -v hostnamectl >/dev/null 2>&1 || { echo "hostnamectl is unavailable." >&2; exit 1; }
     hostnamectl set-hostname "$value"
     ;;
+
   set-timezone)
-    [[ -r /usr/share/zoneinfo/"$value" && "$value" != *..* ]] || { echo "Unknown timezone." >&2; exit 2; }
+    [[ "$value" =~ ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$ ]] || {
+      echo "Invalid IANA time zone name." >&2
+      exit 2
+    }
+    zone_path="$(realpath -e -- "$ZONEINFO_DIR/$value" 2>/dev/null)" || {
+      echo "Unknown time zone: $value" >&2
+      exit 2
+    }
+    [[ "$zone_path" == "$ZONEINFO_DIR/"* && -f "$zone_path" ]] || {
+      echo "Time zone must resolve to a file inside $ZONEINFO_DIR." >&2
+      exit 2
+    }
+    command -v timedatectl >/dev/null 2>&1 || { echo "timedatectl is unavailable." >&2; exit 1; }
     timedatectl set-timezone "$value"
     ;;
+
   enable-ssh)
+    export DEBIAN_FRONTEND=noninteractive
     apt-get update
-    DEBIAN_FRONTEND=noninteractive apt-get install -y openssh-server
+    apt-get install -y openssh-server
     systemctl enable --now ssh
     ;;
+
   disable-ssh)
-    systemctl disable --now ssh || true
+    systemctl disable --now ssh
     ;;
+
   system-update)
     export DEBIAN_FRONTEND=noninteractive
     apt-get update
     apt-get full-upgrade -y
     ;;
+
   repair-packages)
     export DEBIAN_FRONTEND=noninteractive
-    dpkg --configure -a
+    dpkg --configure -a || true
     apt-get --fix-broken install -y
-    apt-get update
+    dpkg --configure -a
     ;;
+
   set-pi-interface)
     feature="$value"
     state="${3:-}"
     [[ -r /proc/device-tree/model ]] || { echo "No Raspberry Pi device tree detected." >&2; exit 1; }
-    grep -qi "Raspberry Pi" /proc/device-tree/model || { echo "This operation is only supported on Raspberry Pi hardware." >&2; exit 1; }
+    tr -d '\000' </proc/device-tree/model | grep -qi "Raspberry Pi" || {
+      echo "This operation is only supported on Raspberry Pi hardware." >&2
+      exit 1
+    }
     case "$feature:$state" in
-      i2c:enable|i2c:disable) key="dtparam=i2c_arm"; setting="${state/enable/on}"; [[ "$state" == enable ]] || setting=off; line="$key=$setting" ;;
-      spi:enable|spi:disable) key="dtparam=spi"; setting=on; [[ "$state" == enable ]] || setting=off; line="$key=$setting" ;;
-      uart:enable|uart:disable) key="enable_uart"; setting=1; [[ "$state" == enable ]] || setting=0; line="$key=$setting" ;;
-      onewire:enable|onewire:disable) key="dtoverlay=w1-gpio"; line="$key" ;;
-      camera:enable|camera:disable) key="camera_auto_detect"; setting=1; [[ "$state" == enable ]] || setting=0; line="$key=$setting" ;;
-      audio:enable|audio:disable) key="dtparam=audio"; setting=on; [[ "$state" == enable ]] || setting=off; line="$key=$setting" ;;
-      *) echo "Unsupported Raspberry Pi interface or state." >&2; exit 2 ;;
+      i2c:enable|i2c:disable)
+        key="dtparam=i2c_arm"; [[ "$state" == enable ]] && setting=on || setting=off; line="$key=$setting"
+        pattern='^[[:space:]]*dtparam=i2c_arm=' ;;
+      spi:enable|spi:disable)
+        key="dtparam=spi"; [[ "$state" == enable ]] && setting=on || setting=off; line="$key=$setting"
+        pattern='^[[:space:]]*dtparam=spi=' ;;
+      uart:enable|uart:disable)
+        key=enable_uart; [[ "$state" == enable ]] && setting=1 || setting=0; line="$key=$setting"
+        pattern='^[[:space:]]*enable_uart=' ;;
+      onewire:enable|onewire:disable)
+        line=dtoverlay=w1-gpio
+        pattern='^[[:space:]]*dtoverlay=w1-gpio([,[:space:]]|$)'
+        [[ "$state" == enable ]] || line="" ;;
+      camera:enable|camera:disable)
+        key=camera_auto_detect; [[ "$state" == enable ]] && setting=1 || setting=0; line="$key=$setting"
+        pattern='^[[:space:]]*camera_auto_detect=' ;;
+      audio:enable|audio:disable)
+        key=dtparam=audio; [[ "$state" == enable ]] && setting=on || setting=off; line="$key=$setting"
+        pattern='^[[:space:]]*dtparam=audio=' ;;
+      *)
+        echo "Unsupported Raspberry Pi interface or state." >&2
+        exit 2
+        ;;
     esac
-    if [[ "$feature" == onewire && "$state" == disable ]]; then line=""; fi
+
     config=""
-    for candidate in /boot/firmware/config.txt /boot/config.txt; do [[ -f "$candidate" ]] && { config="$candidate"; break; }; done
-    [[ -n "$config" && -w "$config" ]] || { echo "Writable Raspberry Pi boot config.txt was not found." >&2; exit 1; }
-    backup="$config.kinetix-backup.$(date +%Y%m%d%H%M%S%N)"
-    cp -a -- "$config" "$backup"
+    for candidate in /boot/firmware/config.txt /boot/config.txt; do
+      if [[ -f "$candidate" ]]; then config="$candidate"; break; fi
+    done
+    [[ -n "$config" && -w "$config" ]] || {
+      echo "Writable Raspberry Pi boot config.txt was not found." >&2
+      exit 1
+    }
+
+    backup="$config.kinetix-backup.$(date +%Y%m%d%H%M%S).$$"
     temp="$(mktemp "${config}.XXXXXX")"
-    case "$feature" in
-      i2c) pattern="^[[:space:]]*dtparam=i2c_arm=" ;;
-      spi) pattern="^[[:space:]]*dtparam=spi=" ;;
-      uart) pattern="^[[:space:]]*enable_uart=" ;;
-      onewire) pattern="^[[:space:]]*dtoverlay=w1-gpio([,[:space:]]|$)" ;;
-      camera) pattern="^[[:space:]]*camera_auto_detect=" ;;
-      audio) pattern="^[[:space:]]*dtparam=audio=" ;;
-    esac
+    cleanup() { [[ -z "${temp:-}" ]] || rm -f -- "$temp"; }
+    trap cleanup EXIT
+    cp -a -- "$config" "$backup"
     awk -v pattern="$pattern" '$0 !~ pattern' "$config" > "$temp"
-    if [[ -n "$line" ]]; then printf '\n[all]\n# Managed by Kinetix Control Centre\n%s\n' "$line" >> "$temp"; fi
+    if [[ -n "$line" ]]; then
+      printf '\n[all]\n# Managed by Kinetix Control Centre\n%s\n' "$line" >> "$temp"
+    fi
     chmod --reference="$config" "$temp"
     chown --reference="$config" "$temp"
     mv -f -- "$temp" "$config"
+    temp=""
     echo "Updated $feature in $config. Reboot to apply the change. Backup: $backup"
     ;;
   *)
-    echo "Unsupported Kinetix admin action." >&2
+    echo "Unsupported Kinetix admin action: ${action:-<missing>}" >&2
+    usage >&2
     exit 2
     ;;
 esac

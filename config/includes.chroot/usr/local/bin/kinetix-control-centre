@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 command -v kdialog >/dev/null || { echo "KDialog is required (install kdialog)." >&2; exit 1; }
-ADMIN=/usr/local/lib/kinetix/kinetix-admin
+ADMIN="$(command -v kinetix-admin || printf '%s' /usr/local/bin/kinetix-admin)"
+[[ -x "$ADMIN" ]] || { kdialog --error "The Kinetix privileged administration helper is missing."; exit 1; }
 run_admin() {
   if command -v pkexec >/dev/null 2>&1; then
     pkexec "$ADMIN" "$@"
