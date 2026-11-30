@@ -1,0 +1,55 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Kinetix firmware update scheduler hook.
+set -eu
+
+SERVICE_DIR=/etc/systemd/system
+mkdir -p "$SERVICE_DIR"
+
+cat > "$SERVICE_DIR/kinetix-firmware-update.service" <<'EOF'
+[Unit]
+Description=Kinetix firmware update check
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/kinetix/kinetix-firmware-check
+User=root
+EOF
+
+cat > "$SERVICE_DIR/kinetix-firmware-update.timer" <<'EOF'
+[Unit]
+Description=Run Kinetix firmware update check weekly
+
+[Timer]
+OnBootSec=30min
+OnUnitActiveSec=7d
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+
+mkdir -p /usr/local/lib/kinetix
+cat > /usr/local/lib/kinetix/kinetix-firmware-check <<'EOF'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+command -v fwupdmgr >/dev/null 2>&1 || exit 0
+fwupdmgr refresh 2>/dev/null || true
+updates="$(fwupdmgr get-updates 2>/dev/null || true)"
+if echo "$updates" | grep -qi 'no updates'; then
+  exit 0
+fi
+uid="$(loginctl list-sessions --no-legend 2>/dev/null | awk '/ graphical / {print $3; exit}')"
+if [[ -n "$uid" ]]; then
+  SUDO_UID="$uid" XDG_RUNTIME_DIR="/run/user/$uid" DISPLAY=":0" \
+    su - "$uid" -c 'notify-send -u normal "Kinetix Firmware Update" "Firmware updates are available. Run: fwupdmgr update"' 2>/dev/null || true
+fi
+EOF
+chmod +x /usr/local/lib/kinetix/kinetix-firmware-check
+
+if command -v systemctl >/dev/null 2>&1; then
+  systemctl enable kinetix-firmware-update.timer 2>/dev/null || true
+fi
+echo "Kinetix firmware update timer installed."
