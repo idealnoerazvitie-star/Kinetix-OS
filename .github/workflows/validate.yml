@@ -81,11 +81,11 @@ jobs:
 
       - name: Resolve all base and optional bundle packages
         run: |
-          docker run --rm \
+          docker run --rm --network host \
             -v "$GITHUB_WORKSPACE:/work" \
             -w /work \
             debian:trixie \
-            bash -Eeuo pipefail -c '
+            bash -Ee -o pipefail -c '
               export DEBIAN_FRONTEND=noninteractive
               if [[ -f /etc/apt/sources.list.d/debian.sources ]]; then
                 sed -i "s/^Components: main$/Components: main contrib non-free non-free-firmware/" /etc/apt/sources.list.d/debian.sources
@@ -106,11 +106,11 @@ jobs:
 
       - name: Resolve x32 Lite and x86 Standard package profiles
         run: |
-          docker run --rm --platform linux/386 \
+          docker run --rm --network host --platform linux/386 \
             -v "$GITHUB_WORKSPACE:/work" \
             -w /work \
             debian:bookworm \
-            bash -Eeuo pipefail -c '
+            bash -Ee -o pipefail -c '
               export DEBIAN_FRONTEND=noninteractive
               if [[ -f /etc/apt/sources.list.d/debian.sources ]]; then
                 sed -i "s/^Components: main$/Components: main contrib non-free non-free-firmware/" /etc/apt/sources.list.d/debian.sources
