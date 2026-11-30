@@ -82,6 +82,8 @@ jobs:
       - name: Resolve all base and optional bundle packages
         run: |
           docker run --rm --network host \
+            --env HTTP_PROXY --env HTTPS_PROXY --env ALL_PROXY --env NO_PROXY \
+            --env http_proxy --env https_proxy --env all_proxy --env no_proxy \
             -v /etc/resolv.conf:/etc/resolv.conf:ro \
             -v "$GITHUB_WORKSPACE:/work" \
             -w /work \
@@ -108,6 +110,8 @@ jobs:
       - name: Resolve x32 Lite and x86 Standard package profiles
         run: |
           docker run --rm --network host --platform linux/386 \
+            --env HTTP_PROXY --env HTTPS_PROXY --env ALL_PROXY --env NO_PROXY \
+            --env http_proxy --env https_proxy --env all_proxy --env no_proxy \
             -v /etc/resolv.conf:/etc/resolv.conf:ro \
             -v "$GITHUB_WORKSPACE:/work" \
             -w /work \
