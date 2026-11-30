@@ -1,6 +1,6 @@
-# Kinetix OS — Debian KDE desktop distribution
+# Kinetix OS — multi-edition Debian-based Linux distribution
 
-Kinetix OS is an early Debian Trixie-based Linux distribution for amd64 computers. It uses KDE Plasma, Papirus application icons, Breeze styling and real Linux applications.
+Kinetix OS is an early Debian-based Linux distribution with three PC editions: LXQt for low-resource 32-bit PCs, Xfce for 32-bit PCs, and KDE Plasma for modern 64-bit computers.
 
 ## Download Kinetix OS
 
@@ -51,7 +51,7 @@ Open the project website to try the interactive Kinetix desktop mock-up in a bro
 
 The real operating system is designed to be delivered as a bootable Debian Live ISO; check Releases for a published image or build it manually. On Windows, macOS and Linux, the recommended safe way to try it is inside VirtualBox, VMware or UTM (depending on host support). See [the cross-platform installation guide](docs/install-on-windows-macos-linux.md).
 
-The primary target is **amd64 / x86-64**. An ARM64 build path exists for manual experimentation, but ARM64 images are not verified or supported for installation. Windows and Linux x86-64 hosts can run the amd64 ISO in a compatible VM. Intel Macs may run it in a supported VM. Apple Silicon users should wait for a validated ARM64 image; see [the ARM64 build status](docs/arm64-build.md). Kinetix is not a native Windows/macOS installer and cannot replace those systems as an ordinary desktop app. Physical installation requires a verified installer, backups and careful disk selection.
+The **x64 edition** targets amd64 / x86-64. The x32 Lite and x86 Standard editions target i386 using Debian 12. An ARM64 build path exists for manual experimentation, but ARM64 images are not verified or supported for installation. Windows and Linux x86-64 hosts can run the x64 ISO in a compatible VM. Intel Macs may run it in a supported VM. Apple Silicon users should wait for a validated ARM64 image; see [the ARM64 build status](docs/arm64-build.md). Kinetix is not a native Windows/macOS installer and cannot replace those systems as an ordinary desktop app. Physical installation requires a verified installer, backups and careful disk selection.
 
 ## Kinetix Desktop Suite
 
@@ -126,7 +126,7 @@ On supported Raspberry Pi hardware, **Kinetix Control Centre → Enable Raspberr
 
 **Kinetix Imager** launches the upstream Raspberry Pi Imager if installed, or opens its official download page. Raspberry Pi Imager is available for Windows, macOS and Linux and can write/verify media and preconfigure supported OS images. See the [official Imager documentation](https://www.raspberrypi.com/documentation/computers/imager.html).
 
-**Hardware support warning:** these tools do not by themselves make the current ISO bootable on every Raspberry Pi. Board-specific firmware, bootloader, kernel, device trees, overlays, camera tuning and model-specific testing are still required. The ARM64 image remains experimental until it passes boot tests on actual Raspberry Pi models. Kinetix remains Debian Trixie-based and does not add Raspberry Pi OS package repositories.
+**Hardware support warning:** these tools do not by themselves make the current ISO bootable on every Raspberry Pi. Board-specific firmware, bootloader, kernel, device trees, overlays, camera tuning and model-specific testing are still required. The ARM64 image remains experimental until it passes boot tests on actual Raspberry Pi models. The x64 edition is Debian Trixie-based; the two 32-bit PC editions use Debian Bookworm. Kinetix does not add Raspberry Pi OS package repositories.
 
 ## Games
 
@@ -161,6 +161,6 @@ GitHub Actions runs source-level regression and configuration checks only. It do
 
 ## Hardware and release status
 
-Kinetix is an early project, not yet a fully qualified replacement for Linux Mint or Zorin OS. The primary release target is amd64; ARM64 is experimental and Raspberry Pi hardware is not yet certified. Physical hardware, installer partitioning, Wi-Fi, Bluetooth, audio, graphics acceleration, suspend/resume and game compatibility still require manual testing. SHA-256 checksums detect accidental corruption but are not publisher signatures.
+Kinetix is an early project, not yet a fully qualified replacement for Linux Mint or Zorin OS. The x64 edition targets amd64; x32 and x86 are legacy i386 editions based on Debian 12. ARM64 is experimental and Raspberry Pi hardware is not yet certified. Physical hardware, installer partitioning, Wi-Fi, Bluetooth, audio, graphics acceleration, suspend/resume and game compatibility still require manual testing. SHA-256 checksums detect accidental corruption but are not publisher signatures.
 
 See [distro-inspired features](docs/distro-inspired-features.md), docs/app-bundles.md for bundle details, docs/roadmap.md for planned work and docs/hardware-testing.md for the physical-device test plan.
