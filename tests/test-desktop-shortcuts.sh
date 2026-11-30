@@ -36,7 +36,7 @@ for path in files:
         errors.append(f"{path.name}: Exec '{executable}' is not provided by the base package list")
 if "kinetix-software-centre.desktop" not in {p.name for p in files}:
     errors.append("Kinetix Software Centre shortcut is missing")
-layout_launcher = pathlib.Path(sys.argv[1]).parents[1] / "usr/local/bin/kinetix-apply-desktop-layout"
+layout_launcher = pathlib.Path(sys.argv[1]).parents[2] / "usr/local/bin/kinetix-apply-desktop-layout"
 if not layout_launcher.is_file() or not (layout_launcher.stat().st_mode & 0o111):
     errors.append("Kinetix desktop-layout autostart command is missing or not executable")
 if errors:
