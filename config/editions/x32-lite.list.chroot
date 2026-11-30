@@ -58,5 +58,6 @@ unzip
 rsync
 gparted
 synaptic
+fontconfig
 fonts-liberation
 fonts-noto-core
