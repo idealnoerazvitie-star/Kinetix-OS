@@ -1,57 +1,29 @@
-# Phase VII — Release readiness
+# Phase VII — Release artifact tooling (manual use only)
 
-## What this phase adds
+Kinetix contains local tools for producing and checking release metadata. They are utilities, not an automated release pipeline.
 
-- A deterministic SPDX 2.3 software inventory generated from the installed-package database inside the built Debian Live filesystem.
-- A release-artifact verifier that checks the ISO SHA-256 manifest and validates the SBOM structure.
-- CI regression coverage for SBOM generation, deterministic output, checksum validation and missing-file rejection.
-- GitHub Release assets gated on a successful ISO build and QEMU boot smoke test.
-- Optional detached GPG signing of `SHA256SUMS` using maintainer-provided repository secrets.
+## Available tools
 
-## Build outputs
-
-A successful CI build uploads these primary artifacts:
-
-- `Kinetix-OS-amd64.iso` — bootable amd64 Debian Live image.
-- `SHA256SUMS` — SHA-256 checksum manifest for the ISO.
-- `SBOM.spdx.json` — SPDX 2.3 inventory of packages marked installed in the image's dpkg status database.
-- QEMU and ISO inspection logs/screenshots used as build evidence.
+- `scripts/generate-sbom.py` creates an SPDX 2.3 inventory from a Debian `dpkg` status database.
+- `scripts/verify-release-artifacts.sh` checks an ISO checksum manifest and validates the SBOM structure.
+- `tests/test-phase-seven-release-readiness.sh` tests deterministic SBOM output, checksum verification and rejection of missing or corrupted files.
 
 The SPDX generator records package names, versions and architecture purls. It deliberately uses `NOASSERTION` for per-package licence conclusions: a package catalogue entry is not sufficient proof of the exact licence of every installed binary. The SBOM is an inventory, not a legal licence opinion or vulnerability scan.
 
-## Reproducibility
+## Manual verification
 
-The generator sorts package records and derives the SPDX namespace from the normalized inventory. CI sets `SOURCE_DATE_EPOCH` from the checked-out commit timestamp so repeated generation for the same package inventory and source commit is stable. The ISO itself is not yet claimed to be bit-for-bit reproducible.
-
-## Verify downloaded files
-
-On Linux/macOS:
+After a maintainer has built an ISO and generated the checksum and SBOM files, verify them with:
 
 ```sh
-sha256sum --check SHA256SUMS
+bash scripts/verify-release-artifacts.sh Kinetix-OS-amd64.iso SHA256SUMS SBOM.spdx.json
 ```
 
-On Windows PowerShell, run `Get-FileHash .\Kinetix-OS-amd64.iso -Algorithm SHA256` and compare the result with the ISO entry in `SHA256SUMS`.
+On Linux/macOS, verify a checksum manifest with `sha256sum --check SHA256SUMS`. On Windows PowerShell, use `Get-FileHash .\\Kinetix-OS-amd64.iso -Algorithm SHA256` and compare the result with the ISO entry in `SHA256SUMS`.
 
-If `SHA256SUMS.asc` is present, verify it with GPG and the publisher's independently trusted public key:
+A checksum manifest without a verified publisher signature detects accidental corruption but does not authenticate the publisher. The repository does not currently sign or publish releases automatically.
 
-```sh
-gpg --verify SHA256SUMS.asc SHA256SUMS
-```
+## Explicit scope
 
-A checksum manifest without a verified signature detects accidental corruption but does not authenticate the publisher.
+There is no GitHub Actions workflow that builds an ISO, runs QEMU, uploads ISO artifacts or publishes tagged releases. This is intentional. CI is limited to source, configuration, dependency-metadata and regression checks. ISO creation, boot testing, installer verification and hardware qualification remain separate manual tasks.
 
-## Optional release signing
-
-A maintainer may configure repository Actions secrets:
-
-- `RELEASE_GPG_PRIVATE_KEY` — ASCII-armored private signing key.
-- `RELEASE_GPG_PASSPHRASE` — passphrase if the private key is protected; leave unset for an unprotected key.
-
-The private key is imported only into the ephemeral release runner's temporary GnuPG home. It is not committed to the repository or included in artifacts. If no key is configured, the release workflow publishes the checksum without a detached signature and emits a notice. Users must not treat an unsigned checksum as a publisher signature.
-
-## Release gate and safety
-
-The release job runs only for version tags matching `v*`, and only after the ISO build, tests, checksum/SBOM verification and QEMU boot smoke test succeed. This phase does not create tags, publish a release, sign with an OpenAI/user-owned key, or claim physical hardware certification.
-
-The supported release target remains amd64. ARM64 and Raspberry Pi remain experimental until UEFI/QEMU and real-device testing are completed. A QEMU boot smoke test does not certify Wi-Fi, Bluetooth, audio, graphics acceleration, suspend/resume, installer partitioning or every PC model.
+The supported target remains amd64. ARM64 and Raspberry Pi remain experimental until UEFI and real-device testing are completed. Static CI does not prove that an ISO boots or certify Wi-Fi, Bluetooth, audio, graphics acceleration, suspend/resume, installer partitioning or every PC model.

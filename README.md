@@ -12,13 +12,13 @@ Kinetix OS is an early Debian Trixie-based Linux distribution for amd64 computer
 - Native Change Wallpaper launcher for selecting and applying desktop images
 - NetworkManager, Bluetooth, PipeWire audio, printing and firmware packages
 
-The desktop uses upstream application icons rather than emoji tiles or generated-looking logos. The HTML page in this repository is a simple project landing page, not a simulated desktop.
+The installed desktop uses upstream application icons rather than emoji tiles or generated-looking logos. The HTML page in this repository is an interactive browser mock-up; it does not run Linux applications or access the host computer.
 
 ## Browser demo and cross-platform use
 
 Open the project website to try the interactive Kinetix desktop mock-up in a browser. The demo lets visitors explore the desktop layout, app menu and sample app windows; it does not run real Linux applications or access the host computer.
 
-The real operating system is distributed as a bootable Debian Live ISO. On Windows, macOS and Linux, the recommended safe way to try it is inside VirtualBox, VMware or UTM (depending on host support). See [the cross-platform installation guide](docs/install-on-windows-macos-linux.md).
+The real operating system is designed to be delivered as a bootable Debian Live ISO; check Releases for a published image or build it manually. On Windows, macOS and Linux, the recommended safe way to try it is inside VirtualBox, VMware or UTM (depending on host support). See [the cross-platform installation guide](docs/install-on-windows-macos-linux.md).
 
 The primary target is **amd64 / x86-64**. An ARM64 build path exists for manual experimentation, but ARM64 images are not verified or supported for installation. Windows and Linux x86-64 hosts can run the amd64 ISO in a compatible VM. Intel Macs may run it in a supported VM. Apple Silicon users should wait for a validated ARM64 image; see [the ARM64 build status](docs/arm64-build.md). Kinetix is not a native Windows/macOS installer and cannot replace those systems as an ordinary desktop app. Physical installation requires a verified installer, backups and careful disk selection.
 
@@ -118,7 +118,7 @@ Then run:
 sudo ./scripts/build-iso.sh
 ```
 
-The build downloads packages from Debian repositories and may take a while. To test an ISO locally, install qemu-system-x86, qemu-utils, xorriso, socat, procps, python3-pil and tesseract-ocr, then run:
+The build downloads packages from Debian repositories and may take a while. For manual ISO inspection, install xorriso and the optional inspection tools used by `scripts/verify-iso.sh`, then run:
 
 ```sh
 bash scripts/verify-iso.sh path/to/image.iso
