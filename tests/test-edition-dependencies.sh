@@ -10,6 +10,10 @@ for profile in "$ROOT/config/editions/x32-lite.list.chroot" "$ROOT/config/editio
   [[ -s "$profile" ]] || { echo "Missing edition package profile: $profile" >&2; exit 1; }
   mapfile -t packages < <(sed -e 's/[[:space:]]*#.*$//' -e '/^[[:space:]]*$/d' "$profile")
   (("${#packages[@]}" > 0)) || { echo "Empty edition package profile: $profile" >&2; exit 1; }
+  if grep -Fxq fastfetch "$profile" || ! grep -Fxq neofetch "$profile"; then
+    echo "The Bookworm edition must use neofetch, not the Trixie-only fastfetch package: $profile" >&2
+    exit 1
+  fi
   echo "Resolving ${#packages[@]} packages for $(basename "$profile") as i386..."
   apt-get -s install --no-install-recommends "${packages[@]}" >/dev/null
 done
