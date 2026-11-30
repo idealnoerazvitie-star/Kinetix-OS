@@ -9,6 +9,11 @@ keyboard-configuration
 console-setup
 zram-tools
 lz4
+python3-yaml
+rustc
+kdialog
+konsole
+systemsettings
 lxqt
 lxqt-panel
 lxqt-session
