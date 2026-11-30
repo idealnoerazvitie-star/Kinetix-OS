@@ -241,7 +241,30 @@ footer a { color: var(--text-mute); }
   </section>
 
   <section>
-    <h2>Desktop</h2>
+<section id="downloads">
+    <h2>Download Kinetix OS</h2>
+    <p>Choose the edition that matches your Intel/AMD processor and hardware.</p>
+    <ul>
+      <li><strong>Kinetix x32 Lite</strong> — 32-bit i386, LXQt desktop, designed for very low-resource older PCs.</li>
+      <li><strong>Kinetix x86 Standard</strong> — 32-bit i386, Xfce desktop, for older 32-bit PCs that benefit from a fuller desktop.</li>
+      <li><strong>Kinetix x64</strong> — 64-bit amd64, KDE Plasma desktop, recommended for modern Intel and AMD computers.</li>
+    </ul>
+    <div class="note">
+      <strong>Architecture clarification:</strong> x32 is the name of the lightweight edition, not a separate CPU architecture. Both x32 Lite and x86 Standard use 32-bit i386; they differ in desktop and included packages. These two editions use Debian 12 (Bookworm), because Debian 13 no longer provides a regular i386 kernel and installer. Very old processors may still be unsupported.
+    </div>
+    <h3>How to download</h3>
+    <ol>
+      <li>Open the <a href="https://github.com/idealnoerazvitie-star/Kinetix-OS/releases">Kinetix OS Releases page</a>.</li>
+      <li>Open the newest release and download the matching ISO: <code>Kinetix-OS-x32.iso</code>, <code>Kinetix-OS-x86.iso</code> or <code>Kinetix-OS-x64.iso</code>.</li>
+      <li>Download <code>SHA256SUMS</code> from the same release and verify the ISO checksum.</li>
+      <li>Write the ISO to a USB drive, reboot and select the USB drive in your PC's boot menu.</li>
+    </ol>
+    <p><strong>Availability:</strong> an ISO is ready to download only after it is attached to a GitHub Release. If an edition's file is not listed there, it has not been published yet. Do not download unofficial copies.</p>
+    <p>Choose x32 Lite for minimum resource use, x86 Standard for a traditional lightweight Xfce desktop, or x64 for modern 64-bit hardware. A 32-bit CPU cannot run the x64 edition; most 64-bit Intel/AMD CPUs can run either 32-bit or 64-bit operating systems.</p>
+    <p><a class="btn primary" href="https://github.com/idealnoerazvitie-star/Kinetix-OS/releases">Open Kinetix OS Downloads</a></p>
+  </section>
+
+      <h2>Desktop</h2>
     <ul>
       <li>KDE Plasma desktop and SDDM login manager</li>
       <li>Papirus icon theme with Breeze widgets and window styling</li>
