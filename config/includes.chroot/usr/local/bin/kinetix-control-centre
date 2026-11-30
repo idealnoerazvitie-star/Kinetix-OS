@@ -26,7 +26,7 @@ while true; do
     connect "Kinetix Connect" \
     sync "Kinetix Sync" \
     monitor "System Monitor" \
-    appearance "Kinetix Appearance" \\
+    appearance "Kinetix Appearance" \
     rice "Kinetix Rice Studio" \\
     system-report "Kinetix System Report" \
     security "Security Center / Firewall" \
