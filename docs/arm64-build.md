@@ -4,13 +4,13 @@ Kinetix's primary supported image remains Debian amd64. This repository now cont
 
 ## Build
 
-There is currently no automated ARM64 build workflow. To experiment manually, use a Debian ARM64 build host, install the tools listed in the main build guide, and run `KINETIX_ARCH=arm64 sudo ./scripts/build-iso.sh`.
+There is currently no automated ARM64 build workflow. To experiment manually, use a Debian ARM64 build host, install the tools listed in the main build guide, and run `KINETIX_EDITION=arm64 ./scripts/build-iso.sh` (the script requests sudo when needed).
 
 Any manually produced ARM64 image is experimental, not a supported release. It has not been verified on Raspberry Pi hardware, Apple Silicon, UEFI ARM virtual machines or other ARM devices.
 
 ## Kernel selection
 
-`auto/config` selects the Debian Live architecture and matching kernel flavour from `KINETIX_ARCH`. The normal amd64 build remains the default when the variable is unset.
+`scripts/build-iso.sh` selects the Debian Live architecture and matching kernel flavour from the edition. Use `KINETIX_EDITION=arm64` for this experimental target; the normal x64 build remains the default.
 
 ## Support policy
 

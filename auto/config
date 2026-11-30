@@ -1,11 +1,13 @@
 #!/bin/sh
 set -eu
-
+ARCH="${KINETIX_ARCH:-amd64}"
+DISTRO="${KINETIX_DISTRO:-trixie}"
+FLAVOUR="${KINETIX_KERNEL_FLAVOUR:-$ARCH}"
 lb config noauto \
   --mode debian \
-  --distribution trixie \
-  --architectures "${KINETIX_ARCH:-amd64}" \
-  --linux-flavours "${KINETIX_ARCH:-amd64}" \
+  --distribution "$DISTRO" \
+  --architectures "$ARCH" \
+  --linux-flavours "$FLAVOUR" \
   --linux-packages linux-image \
   --security true \
   --updates true \

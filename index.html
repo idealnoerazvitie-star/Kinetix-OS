@@ -12,8 +12,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1f1f1f">
-<meta name="description" content="Kinetix OS - an early Debian Trixie-based Linux distribution for amd64 computers with KDE Plasma, Papirus icons and Breeze styling.">
-<title>Kinetix OS - Debian Trixie + KDE Plasma</title>
+<meta name="description" content="Kinetix OS for older 32-bit and modern 64-bit PCs: LXQt Lite, Xfce Standard and KDE Plasma editions.">
+<title>Kinetix OS - Linux for 32-bit and 64-bit PCs</title>
 <style>
 :root {
   color-scheme: dark;
@@ -199,14 +199,12 @@ footer a { color: var(--text-mute); }
   <section>
     <h1>Kinetix OS</h1>
     <p class="lead">
-      An early Debian Trixie-based Linux distribution for amd64 computers.
-      KDE Plasma desktop, Papirus application icons, Breeze styling, and
-      real Linux applications.
+      A Debian-based Linux distribution with three PC editions: LXQt Lite and Xfce Standard for older 32-bit hardware, plus KDE Plasma for modern 64-bit PCs.
     </p>
     <div class="tags">
-      <span>Debian Trixie</span>
-      <span>KDE Plasma</span>
-      <span>amd64 / x86-64</span>
+      <span>Debian 12 + Debian 13</span>
+      <span>LXQt / Xfce / KDE Plasma</span>
+      <span>i386 + amd64</span>
       <span>Papirus icons</span>
       <span>Breeze styling</span>
       <span>SDDM</span>
@@ -217,19 +215,10 @@ footer a { color: var(--text-mute); }
   <section>
     <h2>What is Kinetix OS?</h2>
     <p>
-      Kinetix OS is an early-stage Debian Trixie-based Linux
-      distribution for amd64 computers. It uses KDE Plasma as the
-      desktop environment, Papirus icons, and Breeze styling. The
-      project emphasises real Linux applications rather than emoji
-      tiles or generated-looking logos, and ships a Kinetix Desktop
-      Suite of GUI tools for system management, hardware support, and
-      software bundle installation.
+      Kinetix OS is an early-stage Debian-based Linux distribution for Intel and AMD PCs. It offers a lightweight LXQt edition and an Xfce edition for 32-bit i386 systems, plus the KDE Plasma edition for 64-bit amd64 systems. The project ships real Linux applications and Kinetix desktop tools for system management, hardware support and software installation.
     </p>
     <p>
-      The primary release target is <strong>amd64 / x86-64</strong>.
-      An experimental ARM64 build path exists via
-      <code>KINETIX_ARCH=arm64</code> in <code>scripts/build-iso.sh</code>,
-      but no ARM64 hardware is certified yet.
+      The x32 Lite and x86 Standard editions use Debian 12 (Bookworm), because Debian 13 no longer provides a regular installable i386 kernel and installer. The x64 edition uses Debian 13 (Trixie). ARM64 remains an experimental manual build path.
     </p>
     <div class="note">
       <strong>Not a Windows/macOS replacement.</strong>
@@ -240,15 +229,39 @@ footer a { color: var(--text-mute); }
     </div>
   </section>
 
-  <section>
-    <h2>Desktop</h2>
+  <section id="downloads">
+    <h2>Download Kinetix OS</h2>
+    <p>Choose the edition that matches your Intel/AMD processor and hardware.</p>
     <ul>
-      <li>KDE Plasma desktop and SDDM login manager</li>
-      <li>Papirus icon theme with Breeze widgets and window styling</li>
-      <li>Dolphin, Konsole, KDE Discover, System Settings and KDE Connect</li>
-      <li>Top system/menu panel, bottom application dock, desktop shortcuts and virtual desktop pager</li>
-      <li>Original Kinetix wallpaper enabled by default</li>
-      <li>Native Change Wallpaper launcher for selecting and applying desktop images</li>
+      <li><strong>Kinetix x32 Lite</strong> — 32-bit i386, LXQt desktop, designed for very low-resource older PCs.</li>
+      <li><strong>Kinetix x86 Standard</strong> — 32-bit i386, Xfce desktop, for older 32-bit PCs that benefit from a fuller desktop.</li>
+      <li><strong>Kinetix x64</strong> — 64-bit amd64, KDE Plasma desktop, recommended for modern Intel and AMD computers.</li>
+    </ul>
+    <div class="note">
+      <strong>Architecture clarification:</strong> x32 is the name of the lightweight edition, not a separate CPU architecture. Both x32 Lite and x86 Standard use 32-bit i386; they differ in desktop and included packages. These two editions use Debian 12 (Bookworm), because Debian 13 no longer provides a regular i386 kernel and installer. Very old processors may still be unsupported.
+    </div>
+    <h3>How to download</h3>
+    <ol>
+      <li>Open the <a href="https://github.com/idealnoerazvitie-star/Kinetix-OS/releases">Kinetix OS Releases page</a>.</li>
+      <li>Open the newest release and download the matching ISO: <code>Kinetix-OS-x32.iso</code>, <code>Kinetix-OS-x86.iso</code> or <code>Kinetix-OS-x64.iso</code>.</li>
+      <li>Download <code>SHA256SUMS</code> from the same release and verify the ISO checksum.</li>
+      <li>Write the ISO to a USB drive, reboot and select the USB drive in your PC's boot menu.</li>
+    </ol>
+    <p><strong>Availability:</strong> an ISO is ready to download only after it is attached to a GitHub Release. If an edition's file is not listed there, it has not been published yet. Do not download unofficial copies.</p>
+    <p>Choose x32 Lite for minimum resource use, x86 Standard for a traditional lightweight Xfce desktop, or x64 for modern 64-bit hardware. A 32-bit CPU cannot run the x64 edition; most 64-bit Intel/AMD CPUs can run either 32-bit or 64-bit operating systems.</p>
+    <p><a class="btn primary" href="https://github.com/idealnoerazvitie-star/Kinetix-OS/releases">Open Kinetix OS Downloads</a></p>
+  </section>
+
+  <section>
+    <h2>Desktop environments</h2>
+    <ul>
+      <li>Kinetix x32 Lite: LXQt desktop and LightDM login manager</li>
+      <li>Kinetix x86 Standard: Xfce desktop and LightDM login manager</li>
+      <li>Kinetix x64: KDE Plasma desktop and SDDM login manager</li>
+      <li>Papirus icons and Breeze styling are included where supported by each desktop</li>
+      <li>The x64 edition includes Dolphin, Konsole, KDE Discover, System Settings and KDE Connect; LXQt and Xfce use their native file managers</li>
+      <li>The top panel, bottom application dock and virtual desktop pager are part of the x64 Plasma layout</li>
+      <li>The Kinetix wallpaper is included and can be selected from desktop settings</li>
       <li>NetworkManager, Bluetooth, PipeWire audio, printing and firmware packages</li>
     </ul>
     <p>
@@ -337,10 +350,7 @@ sudo apt install live-build debootstrap xorriso squashfs-tools</code></pre>
     </p>
     <pre><code>bash scripts/verify-iso.sh path/to/image.iso</code></pre>
     <p>
-      GitHub Actions validates package availability, dependencies,
-      shell scripts and Debian Live configuration, then builds the ISO
-      and attempts a BIOS-mode QEMU boot test. Workflow artifacts are
-      retained for 14 days.
+      GitHub Actions performs source-level checks only. It does not build an ISO, launch QEMU or publish downloads. ISO creation is a manual local operation using the edition commands documented in the README.
     </p>
   </section>
 
@@ -376,7 +386,7 @@ sudo apt install live-build debootstrap xorriso squashfs-tools</code></pre>
 </main>
 
 <footer>
-  <div>Kinetix OS &middot; Debian Trixie + KDE Plasma</div>
+  <div>Kinetix OS &middot; Debian 12 + Debian 13 &middot; LXQt / Xfce / KDE Plasma</div>
   <div>
     <a href="https://github.com/idealnoerazvitie-star/Kinetix-OS">GitHub</a>
     &middot;
