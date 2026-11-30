@@ -38,4 +38,5 @@ BUILT_ISO="$ROOT/live-image-$ARCH.hybrid.iso"
 if [ ! -s "$BUILT_ISO" ]; then echo "Build finished, but expected ISO was not found: $BUILT_ISO" >&2; exit 1; fi
 OUTPUT="$ROOT/dist/Kinetix-OS-$EDITION.iso"
 mv "$BUILT_ISO" "$OUTPUT"
-printf '\nBuild complete: %s\n' "$OUTPUT"
+(cd "$ROOT/dist" && sha256sum Kinetix-OS-*.iso > SHA256SUMS)
+printf '\nBuild complete: %s\nChecksums: %s/dist/SHA256SUMS\n' "$OUTPUT" "$ROOT"
