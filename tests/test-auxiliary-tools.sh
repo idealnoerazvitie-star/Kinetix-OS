@@ -9,7 +9,10 @@ DOMAIN="$ROOT/scripts/kinetix-domain-join"
 MIGRATE="$ROOT/scripts/kinetix-migrate"
 UPDATER="$ROOT/scripts/kinetix-iso-updater"
 
-for script in "$DOMAIN" "$MIGRATE" "$UPDATER"; do bash -n "$script"; done
+for script in "$DOMAIN" "$MIGRATE" "$UPDATER"; do
+  bash -n "$script"
+  [[ -x "$script" ]] || { echo "Command is not executable: $script" >&2; exit 1; }
+done
 cmp -s "$DOMAIN" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-domain-join"
 cmp -s "$MIGRATE" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-migrate"
 cmp -s "$UPDATER" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-iso-updater"
@@ -56,11 +59,12 @@ printf 'keep existing data\n' > "$TMP/home-target/.profile"
 HOME="$TMP/home-target" bash "$MIGRATE" restore "$TMP/backup.tar.gz"
 grep -Fxq 'keep existing data' "$TMP/home-target/.profile"
 
-python3 - "$TMP/malicious.tar.gz" <<'PY'
+escape_path="/tmp/kinetix-migration-escape-$"
+python3 - "$TMP/malicious.tar.gz" "$escape_path" <<'PY'
 import io, sys, tarfile
 with tarfile.open(sys.argv[1], "w:gz") as archive:
     data = b"malicious"
-    member = tarfile.TarInfo("../outside-kinetix-test")
+    member = tarfile.TarInfo("../../" + sys.argv[2].lstrip("/"))
     member.size = len(data)
     archive.addfile(member, io.BytesIO(data))
 PY
@@ -68,7 +72,7 @@ if HOME="$TMP/home-target" bash "$MIGRATE" restore "$TMP/malicious.tar.gz" >/dev
   echo "Migration tool accepted a path-traversal archive." >&2
   exit 1
 fi
-[[ ! -e "$TMP/outside-kinetix-test" ]]
+[[ ! -e "$escape_path" ]]
 
 cat > "$TMP/bin/curl" <<'SH'
 #!/bin/sh
