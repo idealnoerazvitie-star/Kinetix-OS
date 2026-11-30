@@ -1,87 +1,101 @@
-# Запуск и установка Kinetix OS на Windows, macOS и Linux
-
-## Два способа попробовать Kinetix OS
-
-1. **В браузере:** откройте сайт проекта. Интерактивная демоверсия показывает макет рабочего стола, меню, ярлыки и демонстрационное окно. Она не запускает настоящие Linux-приложения и не заменяет установленную ОС.
-2. **В виртуальной машине:** скачайте ISO и запустите его в VirtualBox, VMware или UTM. Это настоящий Kinetix OS, работающий в отдельном виртуальном компьютере.
-
-## Где скачать ISO
-
-- Сначала проверьте вкладку [Releases](https://github.com/idealnoerazvitie-star/Kinetix-OS/releases). Если опубликован релиз, скачайте `Kinetix-OS-amd64.iso`, `SHA256SUMS`, `SBOM.spdx.json` и, если доступен, `SHA256SUMS.asc`.
-- Если на странице Releases нет опубликованного ISO, готового проверенного образа пока нет. Можно собрать ISO вручную по инструкции в README на совместимом Debian build-хосте; автоматическая сборка и QEMU-проверка в GitHub Actions отключены.
-- Используйте только артефакт успешной сборки. Если успешной сборки нет, готового проверенного ISO пока нет — не устанавливайте незавершённый образ на основной компьютер.
-
-### Проверка загрузки
-
-В Linux или macOS с установленной утилитой `sha256sum`:
+# Launching and installing Kinetix OS on Windows, macOS and Linux
 
 ```sh
-sha256sum --check SHA256SUMS
+
+Sha256sum --check SHA256SUMS
+
 ```
 
-В Windows PowerShell можно вычислить хеш так:
+In Windows PowerShell, you can calculate the hash as follows:
 
 ```powershell
-Get-FileHash .\Kinetix-OS-amd64.iso -Algorithm SHA256
+
+Get-FileHash. \Kinetix-OS-amd64.iso -Algorithm SHA256
+
 ```
 
-Сравните поле `Hash` с соответствующей строкой в `SHA256SUMS`. Если рядом опубликован файл `SHA256SUMS.asc`, проверьте его GPG-подпись открытым ключом издателя, полученным по независимому доверенному каналу. Сам файл SHA256SUMS обнаруживает случайное повреждение, но без подписи не доказывает подлинность издателя. SBOM `SBOM.spdx.json` содержит перечень пакетов, установленных в образе; поля лицензий оставлены `NOASSERTION`, когда точная лицензия пакета не подтверждена генератором.
+Compare the `Hash` field with the corresponding line in `SHA256SUMS`. If the file `SHA256SUMS.asc` is published nearby, check its GPG signature with the publisher's public key obtained through an independent trusted channel. The SHA256SUMS file itself detects accidental damage, but without a signature it does not prove the authenticity of the publisher. SBOM `SBOM.spdx.json` contains a list of packages installed in the image; license fields are left with `NOASSERTION` when the exact package license is not confirmed by the generator.
 
 ## Windows 10/11
 
-1. Установите Oracle VirtualBox или VMware Workstation.
-2. Создайте виртуальную машину типа Linux / Debian (64-bit).
-3. Выделите минимум 4 ГБ RAM (лучше 8 ГБ), 2 виртуальных CPU и 30 ГБ диска.
-4. Подключите `Kinetix-OS-amd64.iso` как виртуальный оптический диск.
-5. Запустите виртуальную машину и выберите Live-загрузку. Сначала проверьте систему без установки на виртуальный диск.
-6. Для установки внутри VM запустите установщик Debian, если он включён в конкретную сборку. Не выбирайте физический диск Windows.
+1. Install Oracle VirtualBox or VMware Workstation.
 
-Альтернатива: записать ISO на USB и загрузить с него совместимый x86-64 компьютер. Это не установка Kinetix как приложения Windows.
+2. Create a virtual machine like Linux / Debian (64-bit).
+
+3. Allocate at least 4 GB of RAM (preferably 8 GB), 2 virtual CPUs and 30 GB of disk.
+
+4. Connect `Kinetix-OS-amd64.iso` as a virtual optical disk.
+
+5. Start the virtual machine and select Live download. First, check the system without installing it on a virtual disk.
+
+6. To install inside the VM, run the Debian installer if it is included in a specific assembly. Do not select a physical Windows disk.
+
+Alternative: write ISO to USB and boot an x86-64 compatible computer from it. This is not an installation of Kinetix as a Windows application.
 
 ## macOS
 
-### Mac с Intel
-1. Установите VirtualBox (если версия macOS и VirtualBox поддерживают ваш Mac), VMware Fusion или другой совместимый гипервизор.
-2. Создайте VM Debian Linux x86-64 с 4–8 ГБ RAM, 2 CPU и диском от 30 ГБ.
-3. Подключите ISO и загрузите Live-систему.
+### Mac with Intel
 
-### Mac с Apple Silicon (M1/M2/M3/M4 и новее)
-Основная цель Kinetix — amd64/x86-64. ARM64 остаётся экспериментальным ручным путём сборки и не считается проверенным образом для установки. Для amd64 ISO на Apple Silicon понадобится эмуляция x86-64 в UTM/QEMU; производительность может быть заметно ниже. Статус ARM64 см. в [документации сборки](arm64-build.md).
+1. Install VirtualBox (if macOS and VirtualBox support your Mac), VMware Fusion or another compatible hypervisor.
+
+2. Create a VM Debian Linux x86-64 with 4-8 GB RAM, 2 CPUs and a 30 GB disk.
+
+3. Connect ISO and load the Live system.
+
+### Mac with Apple Silicon (M1/M2/M3/M4 and newer)
+
+The main goal of Kinetix is amd64/x86-64. ARM64 remains an experimental manual assembly route and is not considered a proven way for installation. For amd64 ISO on Apple Silicon, you will need x86-64 emulation in UTM/QEMU; performance may be significantly lower. For ARM64 status, see [assembly documentation](arm64-build.md).
 
 ## Linux
 
-1. Установите VirtualBox, VMware или QEMU/KVM из репозиториев своего дистрибутива.
-2. Создайте VM Debian 64-bit с 4–8 ГБ RAM, 2 CPU и диском от 30 ГБ.
-3. Подключите ISO и загрузите Live-систему.
+1. Install VirtualBox, VMware or QEMU/KVM from the repositories of your distribution.
 
-Для QEMU/KVM пример:
+2. Create a Debian 64-bit VM with 4-8 GB of RAM, 2 CPUs and a 30 GB disk.
 
-```sh
-qemu-system-x86_64 \
-  -enable-kvm -m 4096 -smp 2 \
-  -cdrom Kinetix-OS-amd64.iso \
-  -boot d -drive file=kinetix-test.qcow2,format=qcow2,if=virtio
-```
+3. Connect ISO and load the Live system.
 
-Перед этим создайте виртуальный диск:
+For QEMU/KVM example:
 
 ```sh
-qemu-img create -f qcow2 kinetix-test.qcow2 30G
+
+Qemu-system-x86_64
+
+-Enable-kvm -m 4096 -smp 2 \
+
+-Cdrom Kinetix-OS-amd64.iso\
+
+-Boot d -drive file=kinetix-test.qcow2,format=qcow2,if=virtio
+
 ```
 
-## Установка на физический компьютер
+Before that, create a virtual disk:
 
-Kinetix OS — Linux-дистрибутив, а не приложение, которое можно установить поверх Windows или macOS. На совместимом x86-64 ПК можно загрузиться с USB и установить систему на отдельный раздел или диск, если в ISO имеется и проверен установщик. Сделайте резервную копию данных. Ошибка выбора диска может удалить существующую систему.
+```sh
 
-- Windows: можно оставить Windows и установить Kinetix рядом (dual boot) на поддерживаемом ПК.
-- Linux: можно установить рядом с другим Linux, используя отдельный раздел.
-- Mac Intel: установка на физическое устройство зависит от модели, драйверов, загрузчика и поддержки Apple hardware; не гарантируется.
-- Mac Apple Silicon: нативная установка не поддерживается текущим amd64 ISO.
+Qemu-img create -f qcow2 kinetix-test.qcow2 30G
 
-## Важные ограничения
+```
 
-- Текущая официальная цель образа: x86-64 / amd64.
-- Запуск в VM — наиболее универсальный способ попробовать систему, не меняя основную ОС.
-- Веб-демо — только демонстрация интерфейса, не эмулятор ОС.
-- Статические проверки исходного кода не подтверждают загрузку ISO, работу Wi-Fi, Bluetooth, звука, графического ускорения, сна или установщика на конкретном устройстве.
-- Не используйте ISO на основном компьютере, пока не проверили Live-режим, резервную копию и совместимость оборудования.
+## Installation on a physical computer
+
+Kinetix OS is a Linux distribution, not an application that can be installed over Windows or macOS. On a compatible x86-64 PC, you can boot from USB and install the system on a separate partition or disk if there is an installer in ISO and verified. Make a backup copy of the data. A disk selection error may delete an existing system.
+
+- Windows: you can leave Windows and install Kinetix next to it (dual boot) on a supported PC.
+
+- Linux: can be installed next to another Linux using a separate partition.
+
+- Mac Intel: installation on a physical device depends on the model, drivers, loader and Apple hardware support; not guaranteed.
+
+- Mac Apple Silicon: native installation is not supported by the current amd64 ISO.
+
+## Important restrictions
+
+- Current official image target: x86-64 / amd64.
+
+- Running in VM is the most versatile way to try the system without changing the main OS.
+
+- Web demo - only a demonstration of the interface, not an OS emulator.
+
+- Static source code checks do not confirm the loading of ISO, Wi-Fi, Bluetooth, sound, graphic acceleration, sleep or installer on a specific device.
+
+- Do not use ISO on the main computer until you have checked the Live mode, backup and hardware compatibility.
