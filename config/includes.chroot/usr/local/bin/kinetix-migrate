@@ -17,7 +17,7 @@ EOF
 }
 have() { command -v "$1" >/dev/null 2>&1; }
 
-backup_to() {
+backup_to() (
   [[ $# -eq 1 && -n "$1" ]] || { echo "backup requires an output path." >&2; exit 2; }
   local out="$1" tmp
   [[ ! -e "$out" && ! -L "$out" ]] || { echo "Refusing to overwrite an existing backup: $out" >&2; exit 1; }
@@ -45,9 +45,9 @@ Source user: ${USER:-$(id -un)}
 EOF
   tar -czf "$out" -C "$tmp" .
   echo "Backup written to $out."
-}
+)
 
-restore_from() {
+restore_from() (
   [[ $# -eq 1 && -f "$1" ]] || { echo "restore requires an existing input archive." >&2; exit 2; }
   local input="$1" tmp
   tmp="$(mktemp -d)"
@@ -99,7 +99,7 @@ PY
     done < <(find "$tmp/dotfiles" -type f -print0)
   fi
   echo "Restore complete. Existing files were left unchanged."
-}
+)
 
 menu() {
   have kdialog || { echo "KDialog is required for menu mode." >&2; return 1; }
