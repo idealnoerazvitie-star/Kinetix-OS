@@ -31,7 +31,12 @@ case "${1:-menu}" in
       discover)
         if have plasma-discover; then exec plasma-discover
         elif have discover; then exec discover
-        else warn "Discover is unavailable. Install the Debian package 'discover'."; exit 1
+        elif have synaptic; then
+          if have pkexec; then exec pkexec synaptic
+          elif have sudo; then exec sudo synaptic
+          else warn "Synaptic is installed, but administrative privileges are unavailable."; exit 1
+          fi
+        else warn "No graphical software manager is installed. Use Kinetix Software Centre or install Synaptic."; exit 1
         fi
         ;;
       search)
