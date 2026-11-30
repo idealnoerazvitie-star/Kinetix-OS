@@ -2,6 +2,37 @@
 
 Kinetix OS is an early Debian Trixie-based Linux distribution for amd64 computers. It uses KDE Plasma, Papirus application icons, Breeze styling and real Linux applications.
 
+## Download Kinetix OS
+
+Kinetix OS is being prepared in three PC editions. Choose the image that matches your processor and hardware:
+
+| Edition | CPU / architecture | Desktop | Best for |
+| --- | --- | --- | --- |
+| **Kinetix x32 Lite** | 32-bit x86 (i386) | LXQt | Very low-resource and older PCs |
+| **Kinetix x86 Standard** | 32-bit x86 (i386) | Xfce | Older 32-bit PCs needing a fuller desktop |
+| **Kinetix x64** | 64-bit x86 (amd64) | KDE Plasma | Modern Intel and AMD PCs and laptops |
+
+**Architecture note:** “x32” is the name of the lightweight edition, not a separate processor architecture. Both x32 Lite and x86 Standard target 32-bit i386 processors; they differ in desktop and included software. The two legacy images use Debian 12 (Bookworm), because Debian 13 (Trixie) no longer provides a regular i386 kernel or installer. Debian 12's 32-bit baseline still excludes some very old processors, so check CPU compatibility before installing.
+
+### How to download
+
+1. Open the [Kinetix OS Releases page](https://github.com/idealnoerazvitie-star/Kinetix-OS/releases).
+2. Open the newest release.
+3. Download the ISO matching your edition: `Kinetix-OS-x32.iso`, `Kinetix-OS-x86.iso` or `Kinetix-OS-x64.iso`.
+4. Download the matching `SHA256SUMS` file and verify the ISO checksum before writing it to USB.
+5. Use a USB-writing utility such as [Raspberry Pi Imager](https://www.raspberrypi.com/software/) or balenaEtcher, reboot and select the USB device from your PC's boot menu.
+
+**Release availability:** an edition is downloadable only when its ISO is attached to a GitHub Release. Until its asset appears there, that edition is not yet published; do not use a similarly named file from an unofficial source. Build profiles are available in this repository for maintainers to create the images manually.
+
+### Which edition should I choose?
+
+- Choose **x32 Lite** for a 32-bit Intel/AMD PC where minimizing memory and background services is the priority.
+- Choose **x86 Standard** for a 32-bit Intel/AMD PC where you prefer a traditional Xfce desktop.
+- Choose **x64** for almost every modern Intel/AMD computer. It is the recommended edition if your CPU supports 64-bit.
+- If unsure, check your processor model and whether it supports `x86-64` / `AMD64` before downloading.
+
+No Linux distribution can be guaranteed to work on every PC. Wi-Fi, graphics, audio, UEFI/BIOS and suspend support depend on exact hardware and still need device testing.
+
 ## Desktop
 
 - KDE Plasma desktop and SDDM login manager
