@@ -11,7 +11,7 @@ case "$EDITION" in
   *) echo "Unsupported KINETIX_EDITION: $EDITION (supported: x32, x86, x64, arm64)." >&2; exit 2 ;;
 esac
 if [ "$(id -u)" -ne 0 ]; then
-  if ! command -v sudo >/dev/null 2>&1; then echo "Run as root, or install sudo and run: sudo KINETIX_EDITION=$EDITION $0" >&2; exit 1; fi
+  if ! command -v sudo >/dev/null 2>&1; then echo "Run as root, or install sudo and run: sudo env KINETIX_EDITION=$EDITION $0" >&2; exit 1; fi
   exec sudo env KINETIX_EDITION="$EDITION" "$0" "$@"
 fi
 if [ ! -r /etc/debian_version ]; then echo "Kinetix ISO builds must run in Debian or a Debian-based build environment." >&2; exit 1; fi
