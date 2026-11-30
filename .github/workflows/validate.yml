@@ -98,7 +98,7 @@ jobs:
                 exit 0
               fi
               apt_log="$(mktemp)"
-              if ! apt-get -o Acquire::Retries=3 update >"$apt_log" 2>&1 ||
+              if ! apt-get -o Acquire::Retries=1 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 update >"$apt_log" 2>&1 ||
                  grep -Eqi "Failed to fetch|Temporary failure resolving|Could not connect" "$apt_log"; then
                 cat "$apt_log"
                 echo "::warning::Debian package indexes could not be refreshed; package resolution is skipped."
