@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Kinetix User Guide
+Name[ru]=Руководство пользователя Kinetix
+Comment=Read the complete Kinetix OS handbook
+Comment[ru]=Полное руководство по Kinetix OS
+Exec=kinetix-user-guide
+Icon=help-contents
+Terminal=false
+Categories=Documentation;System;Utility;
