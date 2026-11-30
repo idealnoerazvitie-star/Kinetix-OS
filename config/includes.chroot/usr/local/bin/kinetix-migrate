@@ -1,56 +1,130 @@
 #!/usr/bin/env bash
 # Kinetix Migration Tool
 set -Eeuo pipefail
-command -v kdialog >/dev/null 2>&1 || { echo "kdialog is required." >&2; exit 1; }
-usage() { cat <<'EOF'
-Kinetix Migration Tool - back up + restore user data across distros.
+
+usage() {
+  cat <<'EOF'
+Kinetix Migration Tool - back up and restore selected user configuration.
 Usage:
-  kinetix-migrate [--help] [backup <path>|restore <path>|menu]
+  kinetix-migrate --help
+  kinetix-migrate backup OUTPUT.tar.gz
+  kinetix-migrate restore INPUT.tar.gz
+  kinetix-migrate menu
+
+Only selected shell and KDE configuration files are copied. Installed packages
+are recorded for reference; they are not automatically installed on restore.
 EOF
 }
 have() { command -v "$1" >/dev/null 2>&1; }
+
 backup_to() {
-  local out="$1"
-  [[ -n "$out" ]] || { echo "backup requires an output path." >&2; exit 2; }
-  local tmp; tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
-  mkdir -p "$tmp/packages"
-  command -v apt-mark >/dev/null 2>&1 && apt-mark showmanual > "$tmp/packages/apt-manual.txt" 2>/dev/null || true
-  have flatpak && flatpak list --columns=application > "$tmp/packages/flatpak.txt" 2>/dev/null || true
-  mkdir -p "$tmp/dotfiles"
-  for f in .bashrc .zshrc .profile .gitconfig .config/kdeglobals .config/kwinrc .config/dolphinrc .config/konsolerc; do
-    [[ -e "$HOME/$f" ]] && { mkdir -p "$tmp/dotfiles/$(dirname "$f")"; cp -a -- "$HOME/$f" "$tmp/dotfiles/$f"; }
+  [[ $# -eq 1 && -n "$1" ]] || { echo "backup requires an output path." >&2; exit 2; }
+  local out="$1" tmp
+  [[ ! -e "$out" && ! -L "$out" ]] || { echo "Refusing to overwrite an existing backup: $out" >&2; exit 1; }
+  mkdir -p -- "$(dirname -- "$out")"
+  tmp="$(mktemp -d)"
+  trap 'rm -rf -- "$tmp"' EXIT
+
+  mkdir -p "$tmp/packages" "$tmp/dotfiles"
+  if have apt-mark; then apt-mark showmanual > "$tmp/packages/apt-manual.txt" 2>/dev/null || true; fi
+  if have flatpak; then flatpak list --columns=application > "$tmp/packages/flatpak.txt" 2>/dev/null || true; fi
+
+  for file in .bashrc .zshrc .profile .gitconfig .config/kdeglobals .config/kwinrc .config/dolphinrc .config/konsolerc; do
+    source="$HOME/$file"
+    if [[ -f "$source" && ! -L "$source" ]]; then
+      mkdir -p -- "$tmp/dotfiles/$(dirname -- "$file")"
+      cp -p -- "$source" "$tmp/dotfiles/$file"
+    fi
   done
+
   cat > "$tmp/MANIFEST.txt" <<EOF
 Kinetix OS migration backup
 Created: $(date -Is)
 Source host: $(hostname)
-Source user: $USER
+Source user: ${USER:-$(id -un)}
 EOF
   tar -czf "$out" -C "$tmp" .
   echo "Backup written to $out."
 }
+
 restore_from() {
-  local in="$1"
-  [[ -n "$in" && -f "$in" ]] || { echo "restore requires an existing input path." >&2; exit 2; }
-  local tmp; tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
-  tar -xzf "$in" -C "$tmp"
-  [[ -d "$tmp/dotfiles" ]] && ( cd "$tmp/dotfiles" && find . -type f | while IFS= read -r f; do
-    rel="${f#./}"; target="$HOME/$rel"
-    [[ ! -e "$target" ]] && { mkdir -p "$(dirname "$target")"; cp -a -- "$tmp/dotfiles/$rel" "$target"; }
-  done )
-  echo "Restore complete."
+  [[ $# -eq 1 && -f "$1" ]] || { echo "restore requires an existing input archive." >&2; exit 2; }
+  local input="$1" tmp
+  tmp="$(mktemp -d)"
+  trap 'rm -rf -- "$tmp"' EXIT
+
+  # Extract only regular files and directories. Never create links, devices or
+  # paths outside the private staging directory from an untrusted archive.
+  python3 - "$input" "$tmp" <<'PY'
+import os
+import shutil
+import sys
+import tarfile
+from pathlib import Path, PurePosixPath
+
+archive_path = Path(sys.argv[1])
+destination = Path(sys.argv[2]).resolve()
+with tarfile.open(archive_path, "r:gz") as archive:
+    for member in archive:
+        name = PurePosixPath(member.name)
+        if name.is_absolute() or ".." in name.parts:
+            raise SystemExit(f"Unsafe path in migration archive: {member.name!r}")
+        parts = [part for part in name.parts if part not in ("", ".")]
+        if not parts:
+            continue
+        target = destination.joinpath(*parts)
+        if not target.resolve().is_relative_to(destination):
+            raise SystemExit(f"Archive path escapes staging directory: {member.name!r}")
+        if member.isdir():
+            target.mkdir(parents=True, exist_ok=True)
+        elif member.isfile():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            source = archive.extractfile(member)
+            if source is None:
+                raise SystemExit(f"Could not read archive member: {member.name!r}")
+            with source, target.open("xb") as output:
+                shutil.copyfileobj(source, output)
+            os.chmod(target, member.mode & 0o666)
+        # Symlinks, hard links and special files are deliberately not restored.
+PY
+
+  if [[ -d "$tmp/dotfiles" ]]; then
+    while IFS= read -r -d '' file; do
+      rel="${file#"$tmp/dotfiles/"}"
+      target="$HOME/$rel"
+      if [[ ! -e "$target" && ! -L "$target" ]]; then
+        mkdir -p -- "$(dirname -- "$target")"
+        cp -p -- "$file" "$target"
+      fi
+    done < <(find "$tmp/dotfiles" -type f -print0)
+  fi
+  echo "Restore complete. Existing files were left unchanged."
 }
+
 menu() {
-  local choice
-  choice="$(kdialog --title "Kinetix Migration" --menu "Back up or restore?" backup "Back up to a tarball" restore "Restore from a tarball" quit "Close")" || return 0
+  have kdialog || { echo "KDialog is required for menu mode." >&2; return 1; }
+  local choice output input
+  choice="$(kdialog --title "Kinetix Migration" --menu "Back up or restore selected user settings?" backup "Back up to a tarball" restore "Restore from a tarball" quit "Close")" || return 0
   case "$choice" in
-    backup) local out; out="$(kdialog --title "Save backup as" --getsavefilename "$HOME" "kinetix-migration.tar.gz |Migration tarball")" || return 0; backup_to "$out"; kdialog --msgbox "Backup complete." ;;
-    restore) local in; in="$(kdialog --title "Pick a backup" --getopenfilename "$HOME" "*.tar.gz |Migration tarball")" || return 0; kdialog --title "Confirm" --yesno "Restore from $in?" && { restore_from "$in"; kdialog --msgbox "Restore complete."; } ;;
+    backup)
+      output="$(kdialog --title "Save backup as" --getsavefilename "$HOME" "kinetix-migration.tar.gz |Migration tarball")" || return 0
+      [[ -n "$output" ]] || return 0
+      backup_to "$output"
+      kdialog --msgbox "Backup complete."
+      ;;
+    restore)
+      input="$(kdialog --title "Pick a backup" --getopenfilename "$HOME" "*.tar.gz |Migration tarball")" || return 0
+      [[ -n "$input" ]] || return 0
+      kdialog --title "Confirm" --warningyesno "Restore selected settings from $input? Existing files will not be overwritten." || return 0
+      restore_from "$input"
+      kdialog --msgbox "Restore complete."
+      ;;
     quit) return 0 ;;
   esac
 }
+
 case "${1:-menu}" in
-  --help|-h) usage; exit 0 ;;
+  --help|-h) usage ;;
   backup) shift; backup_to "$@" ;;
   restore) shift; restore_from "$@" ;;
   menu) menu ;;
