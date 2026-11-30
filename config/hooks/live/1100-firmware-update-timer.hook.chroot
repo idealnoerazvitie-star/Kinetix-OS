@@ -4,7 +4,7 @@
 set -eu
 
 SERVICE_DIR=/etc/systemd/system
-mkdir -p "$SERVICE_DIR"
+mkdir -p "$SERVICE_DIR" /usr/local/lib/kinetix
 
 cat > "$SERVICE_DIR/kinetix-firmware-update.service" <<'EOF'
 [Unit]
@@ -15,7 +15,6 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 ExecStart=/usr/local/lib/kinetix/kinetix-firmware-check
-User=root
 EOF
 
 cat > "$SERVICE_DIR/kinetix-firmware-update.timer" <<'EOF'
@@ -31,23 +30,46 @@ Persistent=true
 WantedBy=timers.target
 EOF
 
-mkdir -p /usr/local/lib/kinetix
 cat > /usr/local/lib/kinetix/kinetix-firmware-check <<'EOF'
 #!/usr/bin/env bash
 set -Eeuo pipefail
+
 command -v fwupdmgr >/dev/null 2>&1 || exit 0
-fwupdmgr refresh 2>/dev/null || true
-updates="$(fwupdmgr get-updates 2>/dev/null || true)"
-if echo "$updates" | grep -qi 'no updates'; then
+command -v loginctl >/dev/null 2>&1 || exit 0
+command -v runuser >/dev/null 2>&1 || exit 0
+command -v notify-send >/dev/null 2>&1 || exit 0
+
+fwupdmgr refresh >/dev/null 2>&1 || true
+updates="$(fwupdmgr get-updates 2>&1 || true)"
+
+# Do not alert on empty devices, already-current firmware, or ordinary errors.
+if grep -Eqi 'no updates|no updatable devices|no firmware updates' <<< "$updates"; then
   exit 0
 fi
-uid="$(loginctl list-sessions --no-legend 2>/dev/null | awk '/ graphical / {print $3; exit}')"
-if [[ -n "$uid" ]]; then
-  SUDO_UID="$uid" XDG_RUNTIME_DIR="/run/user/$uid" DISPLAY=":0" \
-    su - "$uid" -c 'notify-send -u normal "Kinetix Firmware Update" "Firmware updates are available. Run: fwupdmgr update"' 2>/dev/null || true
+if ! grep -Eqi 'available firmware updates|firmware update available|updates? available' <<< "$updates"; then
+  exit 0
 fi
+
+while read -r session uid username _; do
+  [[ -n "$session" && "$uid" =~ ^[0-9]+$ && -n "$username" ]] || continue
+  [[ "$(loginctl show-session "$session" -p Active --value 2>/dev/null || true)" == yes ]] || continue
+  session_type="$(loginctl show-session "$session" -p Type --value 2>/dev/null || true)"
+  [[ "$session_type" == x11 || "$session_type" == wayland ]] || continue
+  runtime_dir="/run/user/$uid"
+  [[ -S "$runtime_dir/bus" ]] || continue
+  display="$(loginctl show-session "$session" -p Display --value 2>/dev/null || true)"
+  runuser -u "$username" -- env \
+    XDG_RUNTIME_DIR="$runtime_dir" \
+    DBUS_SESSION_BUS_ADDRESS="unix:path=$runtime_dir/bus" \
+    DISPLAY="$display" \
+    notify-send -u normal "Kinetix Firmware Update" \
+      "Firmware updates are available. Review them with: fwupdmgr get-updates" \
+      >/dev/null 2>&1 || true
+  exit 0
+done < <(loginctl list-sessions --no-legend 2>/dev/null || true)
 EOF
-chmod +x /usr/local/lib/kinetix/kinetix-firmware-check
+
+chmod 0755 /usr/local/lib/kinetix/kinetix-firmware-check
 
 if command -v systemctl >/dev/null 2>&1; then
   systemctl enable kinetix-firmware-update.timer 2>/dev/null || true
