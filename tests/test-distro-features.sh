@@ -16,4 +16,9 @@ for script in \
 done
 grep -Fq 'power "Power profiles' "$ROOT/scripts/kinetix-control-centre"
 grep -Fq 'history "System configuration history' "$ROOT/scripts/kinetix-control-centre"
+cmp -s "$ROOT/scripts/kinetix-center" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-center"
+cmp -s "$ROOT/scripts/kinetix-media" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-media"
+grep -Fq 'xfce4-settings-manager' "$ROOT/scripts/kinetix-center"
+grep -Fq 'lxqt-config' "$ROOT/scripts/kinetix-center"
+grep -Fq 'kinetix-bundle-centre' "$ROOT/scripts/kinetix-media"
 echo "Distro-inspired feature checks passed."
