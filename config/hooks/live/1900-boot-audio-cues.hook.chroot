@@ -1,22 +1,23 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Kinetix boot menu audio cues hook.
+# Kinetix boot menu audio cue hook.
 set -eu
 
 if [ ! -f /etc/default/grub ]; then
-  echo "Kinetix boot audio cues: /etc/default/grub not found, skipping." >&2
+  echo "Kinetix boot audio cue: GRUB configuration not found, skipping." >&2
   exit 0
 fi
 
 if ! grep -q '^GRUB_INIT_TUNE=' /etc/default/grub; then
   cat >> /etc/default/grub <<'EOF'
 
-GRUB_INIT_TUNE="440 1"
+# tempo, frequency (Hz), duration (beats)
+GRUB_INIT_TUNE="480 440 1"
 EOF
 fi
 
 if command -v update-grub >/dev/null 2>&1; then
-  update-grub 2>/dev/null || true
+  update-grub
 fi
 
-echo "Kinetix boot audio cues installed."
+echo "Kinetix boot audio cue configured."
