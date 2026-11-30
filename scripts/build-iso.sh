@@ -27,7 +27,7 @@ if [ ! -f auto/config ] || [ ! -f "$PACKAGE_LIST" ] || [ ! -f "$PROFILE" ]; then
 ORIGINAL_PACKAGE_LIST=$(mktemp)
 cp "$PACKAGE_LIST" "$ORIGINAL_PACKAGE_LIST"
 restore_package_list() { cp "$ORIGINAL_PACKAGE_LIST" "$PACKAGE_LIST"; rm -f "$ORIGINAL_PACKAGE_LIST"; }
-trap restore_package_list EXIT HUP INT TERM
+trap restore_package_list EXIT
 if [ "$EDITION" != x64 ] && [ "$EDITION" != arm64 ]; then cp "$PROFILE" "$PACKAGE_LIST"; fi
 export KINETIX_EDITION="$EDITION" KINETIX_ARCH="$ARCH" KINETIX_DISTRO="$DISTRO" KINETIX_KERNEL_FLAVOUR="$FLAVOUR"
 echo "Building Kinetix OS $EDITION ($DISTRO, $ARCH, kernel $FLAVOUR)"
