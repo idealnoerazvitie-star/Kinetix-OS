@@ -70,8 +70,8 @@ case "$choice" in
       kinetix-native theme apply "$choice" || { warn "Could not apply the selected KDE theme."; exit 1; }
       have notify-send && notify-send "$APP" "The $choice theme has been selected." || true
     else
-      open_theme_settings
       warn "Choose a $choice theme in the desktop settings. Automatic Kinetix color schemes are currently supported on KDE Plasma."
+      open_theme_settings
     fi
     ;;
   theme)
