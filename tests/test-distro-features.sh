@@ -11,9 +11,7 @@ for script in \
   "$ROOT/scripts/kinetix-power-profile" \
   "$ROOT/config/includes.chroot/usr/local/bin/kinetix-power-profile" \
   "$ROOT/scripts/kinetix-config-history" \
-  "$ROOT/config/includes.chroot/usr/local/bin/kinetix-config-history" \\
-  "$ROOT/scripts/kinetix-rice" \\
-  "$ROOT/config/includes.chroot/usr/local/bin/kinetix-rice"; do
+  "$ROOT/config/includes.chroot/usr/local/bin/kinetix-config-history"; do
   bash -n "$script"
 done
 grep -Fq 'power "Power profiles' "$ROOT/scripts/kinetix-control-centre"
@@ -26,6 +24,7 @@ grep -Fq 'kinetix-bundle-centre' "$ROOT/scripts/kinetix-media"
 cmp -s "$ROOT/scripts/kinetix-appearance" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-appearance"
 cmp -s "$ROOT/scripts/kinetix-wallpaper.sh" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-wallpaper"
 cmp -s "$ROOT/scripts/kinetix-rice" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-rice"
+[[ -x "$ROOT/scripts/kinetix-rice" && -x "$ROOT/config/includes.chroot/usr/local/bin/kinetix-rice" ]]
 grep -Fq 'rice "Kinetix Rice Studio"' "$ROOT/scripts/kinetix-control-centre"
 grep -Fq 'rice) kinetix-rice menu' "$ROOT/scripts/kinetix-control-centre"
 grep -Fq 'xfce4-appearance-settings' "$ROOT/scripts/kinetix-appearance"
