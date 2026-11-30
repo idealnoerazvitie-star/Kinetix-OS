@@ -1,0 +1,40 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Kinetix live session wallpaper watermark hook.
+set -eu
+
+MARKER_DIR=/usr/local/lib/kinetix
+mkdir -p "$MARKER_DIR"
+
+cat > "$MARKER_DIR/kinetix-live-wallpaper-watermark" <<'EOF'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+if [[ ! -d /run/live ]] && ! grep -q 'boot=live' /proc/cmdline 2>/dev/null; then
+  exit 0
+fi
+WALLPAPER="${1:-/usr/share/backgrounds/kinetix/kinetix-wallpaper.svg}"
+if [[ ! -f "$WALLPAPER" ]]; then
+  exit 0
+fi
+OUT="${HOME}/.local/share/wallpapers/kinetix-live-watermarked.svg"
+mkdir -p "$(dirname "$OUT")"
+cp "$WALLPAPER" "$OUT"
+TEXT='<text x="64" y="80" font-family="Inter, sans-serif" font-size="14" font-weight="600" fill="#4cc2ff" opacity="0.7">LIVE SESSION</text>'
+sed -i "s|</svg>|${TEXT}</svg>|" "$OUT"
+if command -v plasma-apply-wallpaper >/dev/null 2>&1; then
+  plasma-apply-wallpaper "$OUT" 2>/dev/null || true
+fi
+EOF
+chmod +x "$MARKER_DIR/kinetix-live-wallpaper-watermark"
+
+mkdir -p /etc/skel/.config/autostart
+cat > /etc/skel/.config/autostart/kinetix-live-wallpaper-watermark.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Kinetix Live Wallpaper Watermark
+Exec=/usr/local/lib/kinetix/kinetix-live-wallpaper-watermark
+X-systemd-skip=true
+NoDisplay=true
+EOF
+
+echo "Kinetix live session wallpaper watermark installed."
