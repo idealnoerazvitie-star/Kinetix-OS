@@ -236,8 +236,10 @@ def apply_font(name: str, size: int) -> None:
     if desktop_kind() == "xfce":
         xfconf("xsettings", "/Gtk/FontName", specification)
     elif desktop_kind() == "kde":
-        kde_write("kdeglobals", "General", "font", specification)
-        kde_write("kdeglobals", "General", "fixed", f"{name} {size}")
+        # KDE stores QFont values as a comma-separated QFont::toString value.
+        kde_font = f"{name},{size},-1,5,50,0,0,0,0,0"
+        for key in ("font", "fixed", "toolBarFont", "menuFont", "smallestReadableFont"):
+            kde_write("kdeglobals", "General", key, kde_font)
     elif desktop_kind() == "lxqt" and have("lxqt-config-appearance"):
         subprocess.Popen(["lxqt-config-appearance"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     announce(f"Application font set to {specification}. Restart applications to apply it everywhere.")
@@ -249,6 +251,10 @@ def backup(destination: str | None = None) -> Path:
     target.parent.mkdir(parents=True, exist_ok=True)
     target = target.resolve()
     home = HOME.resolve()
+    for relative in BACKUP_ITEMS:
+        source = home / relative
+        if source.is_dir() and (target == source or source in target.parents):
+            raise ValueError("Choose a backup destination outside the configuration folders being archived.")
     with tarfile.open(target, "w:gz") as archive:
         for relative in BACKUP_ITEMS:
             source = home / relative
@@ -276,8 +282,12 @@ def safe_restore(archive_path: str) -> None:
         ".config/starship.toml", ".bashrc", ".zshrc", ".profile",
     ]
     members: list[tuple[tarfile.TarInfo, str]] = []
+    total_size = 0
     with tarfile.open(source, "r:gz") as archive:
-        for member in archive.getmembers():
+        archive_members = archive.getmembers()
+        if len(archive_members) > 10000:
+            raise ValueError("Archive contains too many entries.")
+        for member in archive_members:
             name = member.name
             path = Path(name)
             if path.is_absolute() or not name or any(part in {"", ".", ".."} for part in path.parts):
@@ -286,6 +296,9 @@ def safe_restore(archive_path: str) -> None:
                 raise ValueError(f"Unsupported archive entry: {name}")
             if member.size > 64 * 1024 * 1024:
                 raise ValueError(f"Archive member is too large: {name}")
+            total_size += member.size
+            if total_size > 256 * 1024 * 1024:
+                raise ValueError("Archive expands beyond the 256 MiB restore limit.")
             members.append((member, path.as_posix()))
         # Validate every existing parent before writing; never follow symlinks.
         home = HOME.resolve()
