@@ -65,7 +65,7 @@ def installed_themes() -> list[str]:
     for root in THEME_DIRS:
         if root.is_dir():
             for item in root.iterdir():
-                if item.is_dir() and (item / "gtk-3.0").exists() or item.is_dir() and (item / "index.theme").is_file():
+                if item.is_dir() and ((item / "gtk-3.0").exists() or (item / "index.theme").is_file()):
                     names.add(item.name)
     return sorted(names, key=str.casefold)
 
@@ -345,18 +345,25 @@ def dialog(title: str, prompt: str, options: list[tuple[str, str]]) -> str | Non
 
 def menu() -> None:
     while True:
-        choice = dialog(APP, "Customize your Kinetix desktop", [
-            ("theme", "GTK themes"), ("scheme", "KDE Plasma color schemes"), ("icons", "Icon packs"),
+        menu_items = [
+            ("theme", "GTK themes"), ("icons", "Icon packs"),
             ("cursor", "Cursor themes and size"), ("font", "Fonts and text size"),
             ("wallpaper", "Wallpaper"), ("status", "Current appearance"),
             ("backup", "Export desktop configuration"), ("restore", "Restore desktop configuration"),
             ("native", "Open native desktop appearance settings"), ("quit", "Close"),
-        ])
+        ]
+        if desktop_kind() == "kde":
+            menu_items.insert(1, ("scheme", "KDE Plasma color schemes"))
+        choice = dialog(APP, "Customize your Kinetix desktop", menu_items)
         if choice in (None, "quit"):
             return
         if choice == "status":
-            show_status()
-            input("Press Enter to return to the menu...")
+            from io import StringIO
+            import contextlib
+            output = StringIO()
+            with contextlib.redirect_stdout(output):
+                show_status()
+            announce(output.getvalue())
         elif choice == "wallpaper":
             if have("kinetix-wallpaper"):
                 subprocess.Popen(["kinetix-wallpaper"])
@@ -384,8 +391,7 @@ def menu() -> None:
                 "font": installed_fonts(),
             }[choice]
             if not options:
-                print(f"No installed {choice} choices were found.")
-                input("Press Enter to continue...")
+                announce(f"No installed {choice} choices were found.")
                 continue
             selected = dialog(APP, f"Select an installed {choice}", [(str(i), value) for i, value in enumerate(options)])
             if selected is None:
