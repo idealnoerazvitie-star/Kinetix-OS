@@ -16,6 +16,14 @@ done
 cmp -s "$DOMAIN" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-domain-join"
 cmp -s "$MIGRATE" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-migrate"
 cmp -s "$UPDATER" "$ROOT/config/includes.chroot/usr/local/bin/kinetix-iso-updater"
+for installed in \
+  "$ROOT/config/includes.chroot/usr/local/bin/kinetix-domain-join" \
+  "$ROOT/config/includes.chroot/usr/local/bin/kinetix-migrate" \
+  "$ROOT/config/includes.chroot/usr/local/bin/kinetix-iso-updater"; do
+  [[ -x "$installed" ]] || { echo "Installed command is not executable: $installed" >&2; exit 1; }
+done
+[[ ! -e "$ROOT/scripts/kinetix-kiosk" ]]
+[[ ! -e "$ROOT/config/includes.chroot/usr/local/bin/kinetix-kiosk" ]]
 
 bash "$DOMAIN" --help | grep -q 'join DOMAIN USER'
 if bash "$DOMAIN" join -bad.example admin >/dev/null 2>&1; then
