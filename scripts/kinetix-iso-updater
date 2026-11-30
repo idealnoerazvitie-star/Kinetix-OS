@@ -1,57 +1,130 @@
 #!/usr/bin/env bash
-# Kinetix ISO Update Notifier
+# Kinetix OS release notifier. It informs users about ISO releases; it does not
+# modify the installed system or perform an in-place OS upgrade.
 set -Eeuo pipefail
-command -v kdialog >/dev/null 2>&1 || { echo "kdialog is required." >&2; exit 1; }
-command -v curl >/dev/null 2>&1 || { echo "curl is required." >&2; exit 1; }
+
 REPO="idealnoerazvitie-star/Kinetix-OS"
-API="https://api.github.com/repos/${REPO}/releases/latest"
-STATE_DIR="${HOME}/.local/state/kinetix"
-STATE_FILE="${STATE_DIR}/last-iso-check"
-usage() { cat <<'EOF'
-Kinetix ISO Update Notifier - checks for new stable ISO releases.
+API="${KINETIX_RELEASE_API:-https://api.github.com/repos/$REPO/releases/latest}"
+VERSION_FILE="${KINETIX_VERSION_FILE:-/etc/kinetix-release}"
+STATE_DIR="${HOME:-/tmp}/.local/state/kinetix"
+STATE_FILE="$STATE_DIR/last-iso-check"
+
+usage() {
+  cat <<'EOF'
+Kinetix OS Release Notifier
 Usage:
-  kinetix-iso-updater [--help] [check|watch|menu]
+  kinetix-iso-updater --help
+  kinetix-iso-updater check
+  kinetix-iso-updater watch
+  kinetix-iso-updater menu
+
+This checks GitHub releases only. ISO updates require a separate backup and
+manual installation; this tool never replaces system files or upgrades Debian.
 EOF
 }
-current_version() { awk -F= '/^VERSION_ID=/ {gsub(/"/,"",$2); print $2; exit}' /etc/os-release 2>/dev/null || echo "unknown"; }
-latest_release() { curl -fsSL "$API" 2>/dev/null | python3 -c "
+have() { command -v "$1" >/dev/null 2>&1; }
+
+current_version() {
+  if [[ -r "$VERSION_FILE" ]]; then
+    IFS= read -r version < "$VERSION_FILE" || true
+    version="${version#KINETIX_VERSION=}"
+    version="${version#version=}"
+    printf '%s\n' "${version:-unknown}"
+  elif [[ -r /usr/share/kinetix/version ]]; then
+    IFS= read -r version < /usr/share/kinetix/version || true
+    printf '%s\n' "${version:-unknown}"
+  else
+    printf '%s\n' unknown
+  fi
+}
+
+latest_release() {
+  curl --fail --silent --show-error --location --max-time 20 --retry 1 \
+    -H 'Accept: application/vnd.github+json' "$API" |
+    python3 -c '
 import json, sys
 try:
-    d = json.load(sys.stdin)
-    print(d.get('tag_name',''))
-    print(d.get('html_url',''))
-    print(d.get('published_at',''))
-except Exception:
+    release = json.load(sys.stdin)
+    tag = release.get("tag_name", "")
+    if tag:
+        print(tag)
+except (ValueError, AttributeError):
     pass
-"; }
-check_once() {
-  local current latest_tag url published
-  current="$(current_version)"
-  local info; info="$(latest_release)"
-  latest_tag="$(echo "$info" | sed -n 1p)"
-  url="$(echo "$info" | sed -n 2p)"
-  published="$(echo "$info" | sed -n 3p)"
-  if [[ -z "$latest_tag" ]]; then echo "Could not fetch latest release info."; return 0; fi
-  echo "Current version: $current"
-  echo "Latest release:  $latest_tag (published $published)"
-  if [[ "$latest_tag" != "$current" && "$latest_tag" != "" ]]; then
-    kdialog --passivepopup "Kinetix OS $latest_tag is available." 30 2>/dev/null || true
-  fi
-  mkdir -p "$STATE_DIR"; date -Is > "$STATE_FILE"
+'
 }
-watch_loop() { while true; do check_once; sleep 86400; done; }
+
+notify_release() {
+  local message="$1"
+  if have kdialog && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+    kdialog --passivepopup "$message" 30 2>/dev/null || true
+  elif have notify-send && [[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]]; then
+    notify-send "Kinetix OS" "$message" >/dev/null 2>&1 || true
+  fi
+}
+
+check_once() {
+  local current latest
+  current="$(current_version)"
+  latest="$(latest_release 2>/dev/null || true)"
+  if [[ -z "$latest" ]]; then
+    echo "Could not retrieve the latest Kinetix release. Check your network and try again."
+    return 1
+  fi
+
+  echo "Installed Kinetix version: $current"
+  echo "Latest GitHub release:     $latest"
+  if [[ "$current" == unknown ]]; then
+    echo "This installation has no Kinetix release marker, so an update comparison cannot be made."
+    notify_release "Latest Kinetix ISO release: $latest. Review the release notes before installing."
+  elif [[ "$latest" == "$current" ]]; then
+    echo "Kinetix OS is already at the latest published release."
+  else
+    echo "A different Kinetix release is available. Back up your data and review its release notes before installing."
+    notify_release "Kinetix OS release $latest is available. Review the notes before installing."
+  fi
+
+  mkdir -p "$STATE_DIR"
+  date -Is > "$STATE_FILE"
+}
+
+watch_loop() {
+  have flock || { echo "flock is required for the daily watcher." >&2; return 1; }
+  mkdir -p "$STATE_DIR"
+  exec 9>"$STATE_DIR/iso-updater.lock"
+  if ! flock -n 9; then
+    echo "The Kinetix release watcher is already running."
+    return 0
+  fi
+  while true; do
+    check_once || true
+    sleep 86400
+  done
+}
+
 menu() {
+  have kdialog || { echo "KDialog is required for menu mode." >&2; return 1; }
   local choice
-  choice="$(kdialog --title "Kinetix ISO Updater" --menu "Choose an action:" check "Check now" watch "Start daily watcher" open "Open releases page" quit "Close")" || return 0
+  choice="$(kdialog --title "Kinetix OS Release Notifier" --menu "Check for published ISO releases:" check "Check now" watch "Start daily watcher" open "Open releases page" quit "Close")" || return 0
   case "$choice" in
-    check) check_once && kdialog --msgbox "Check complete." ;;
-    watch) nohup /usr/local/bin/kinetix-iso-updater watch >/tmp/kinetix-iso-updater.log 2>&1 & kdialog --msgbox "Watcher started." ;;
-    open) xdg-open "https://github.com/${REPO}/releases" 2>/dev/null || true ;;
+    check) check_once && kdialog --msgbox "Release check complete." ;;
+    watch)
+      if pgrep -f '[k]inetix-iso-updater watch' >/dev/null 2>&1; then
+        kdialog --msgbox "The daily release watcher is already running."
+      else
+        nohup /usr/local/bin/kinetix-iso-updater watch >/tmp/kinetix-iso-updater.log 2>&1 </dev/null &
+        kdialog --msgbox "Daily release watcher started."
+      fi
+      ;;
+    open)
+      if have xdg-open; then xdg-open "https://github.com/$REPO/releases"
+      else kdialog --sorry "xdg-open is unavailable."; fi
+      ;;
     quit) return 0 ;;
   esac
 }
+
 case "${1:-menu}" in
-  --help|-h) usage; exit 0 ;;
+  --help|-h) usage ;;
   check) check_once ;;
   watch) watch_loop ;;
   menu) menu ;;
