@@ -36,7 +36,7 @@ if len(p.ids)!=len(set(p.ids)):
     raise SystemExit("Duplicate HTML element IDs in user guide.")
 for required in ("search","toc","previous","next","printBook","progress"):
     if required not in p.ids: raise SystemExit(f"Missing guide control: {required}")
-if "window.print" not in html and "print() " not in html:
+if "window.print" not in html and "onclick=()=>print()" not in html:
     raise SystemExit("Print-book control is missing.")
 if "Kinetix User Guide" not in desktop or "Exec=kinetix-user-guide" not in desktop:
     raise SystemExit("Desktop launcher entry is incomplete.")
