@@ -1,30 +1,99 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+
 APP="Kinetix Appearance"
-have(){ command -v "$1" >/dev/null 2>&1; }
-warn(){ if have kdialog; then kdialog --title "$APP" --sorry "$1"; else printf 'Error: %s\n' "$1" >&2; fi; }
-if ! have kinetix-native; then warn "Kinetix native tools are not installed. Reinstall the Kinetix OS system tools package."; exit 1; fi
-if ! have kdialog; then
-  echo "Kinetix Appearance"
-  echo "Usage: kinetix-appearance {dark|light|wallpaper|status}"
+have() { command -v "$1" >/dev/null 2>&1; }
+warn() {
+  if have kdialog; then kdialog --title "$APP" --sorry "$1"
+  else printf 'Notice: %s\n' "$1" >&2
+  fi
+}
+
+usage() {
+  echo "Usage: kinetix-appearance {dark|light|theme|wallpaper|status}"
+}
+
+desktop="${XDG_CURRENT_DESKTOP:-unknown}"
+desktop_lc="${desktop,,}"
+case "$desktop_lc" in
+  *kde*|*plasma*) desktop_kind=kde ;;
+  *xfce*) desktop_kind=xfce ;;
+  *lxqt*) desktop_kind=lxqt ;;
+  *) desktop_kind=unknown ;;
+esac
+
+open_theme_settings() {
+  case "$desktop_kind" in
+    xfce)
+      have xfce4-appearance-settings || { warn "Xfce appearance settings are not installed."; return 1; }
+      exec xfce4-appearance-settings
+      ;;
+    lxqt)
+      have lxqt-config-appearance || { warn "LXQt appearance settings are not installed."; return 1; }
+      exec lxqt-config-appearance
+      ;;
+    *)
+      warn "This desktop environment has no supported Kinetix appearance settings integration."
+      return 1
+      ;;
+  esac
+}
+
+if [[ "${1:-}" == --help || "${1:-}" == -h || "${1:-}" == help ]]; then
+  usage
   exit 0
 fi
+
 choice="${1:-}"
 if [[ -z "$choice" ]]; then
-  choice="$(kdialog --title "$APP" --menu "Personalize the KDE desktop" \
-    dark "Kinetix Dark — midnight blue accent" \
-    light "Kinetix Light — blue accent" \
-    wallpaper "Choose a desktop wallpaper" \
-    status "Show current appearance" \
-    cancel "Cancel")" || exit 0
+  have kdialog || { usage >&2; exit 1; }
+  if [[ "$desktop_kind" == kde ]]; then
+    choice="$(kdialog --title "$APP" --menu "Personalize the KDE Plasma desktop" \
+      dark "Kinetix Dark — midnight blue accent" \
+      light "Kinetix Light — blue accent" \
+      wallpaper "Choose a desktop wallpaper" \
+      status "Show current appearance" \
+      cancel "Cancel")" || exit 0
+  else
+    choice="$(kdialog --title "$APP" --menu "Personalize the $desktop desktop" \
+      theme "Open desktop appearance settings" \
+      wallpaper "Open desktop wallpaper settings" \
+      status "View appearance settings" \
+      cancel "Cancel")" || exit 0
+  fi
 fi
+
 case "$choice" in
   dark|light)
-    kinetix-native theme apply "$choice" || { warn "Could not apply the selected theme."; exit 1; }
-    have notify-send && notify-send "Kinetix Appearance" "The $choice theme has been selected." || true
+    if [[ "$desktop_kind" == kde ]]; then
+      have kinetix-native || { warn "Kinetix native tools are not installed."; exit 1; }
+      kinetix-native theme apply "$choice" || { warn "Could not apply the selected KDE theme."; exit 1; }
+      have notify-send && notify-send "$APP" "The $choice theme has been selected." || true
+    else
+      open_theme_settings
+      warn "Choose a $choice theme in the desktop settings. Automatic Kinetix color schemes are currently supported on KDE Plasma."
+    fi
     ;;
-  wallpaper) exec kinetix-wallpaper ;;
-  status) konsole -e kinetix-native theme status ;;
-  --help|-h|help) echo "Usage: kinetix-appearance {dark|light|wallpaper|status}" ;;
-  *) warn "Unknown appearance option: $choice"; exit 2 ;;
+  theme)
+    if [[ "$desktop_kind" == kde ]]; then
+      have kinetix-native || { warn "Kinetix native tools are not installed."; exit 1; }
+      kinetix-native theme status
+    else
+      open_theme_settings
+    fi
+    ;;
+  wallpaper)
+    exec kinetix-wallpaper
+    ;;
+  status)
+    if [[ "$desktop_kind" == kde ]]; then
+      have kinetix-native || { warn "Kinetix native tools are not installed."; exit 1; }
+      if have konsole; then exec konsole -e kinetix-native theme status; fi
+      kinetix-native theme status
+    else
+      open_theme_settings
+    fi
+    ;;
+  cancel) exit 0 ;;
+  *) warn "Unknown appearance option: $choice"; usage >&2; exit 2 ;;
 esac
