@@ -2,7 +2,8 @@
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
-EDITION="${KINETIX_EDITION:-x64}"
+EDITION="${KINETIX_EDITION:-${KINETIX_ARCH:-x64}}"
+[ "$EDITION" != amd64 ] || EDITION=x64
 case "$EDITION" in
   x32) ARCH=i386; DISTRO=bookworm; FLAVOUR=686-pae; PROFILE="$ROOT/config/editions/x32-lite.list.chroot" ;;
   x86) ARCH=i386; DISTRO=bookworm; FLAVOUR=686-pae; PROFILE="$ROOT/config/editions/x86-standard.list.chroot" ;;
