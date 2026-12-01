@@ -20,15 +20,21 @@ EOF
 }
 
 capture_chunk() {
-  local out="$1" secs="${2:-5}"
+  # Produce a WAV at $1 lasting $2 seconds (default 5).
+  local out="$1" secs="${2:-5}" raw
+  raw="${out%.wav}.raw"
   if command -v pw-cat >/dev/null 2>&1; then
-    pw-cat --record -f f32 -d 5 --output-file "$out" 2>/dev/null
+    # pw-cat has no duration flag; use timeout. Output raw f32 16kHz mono.
+    timeout "$secs" pw-cat --record -f f32 -r 16000 -c 1 --output-file "$raw" 2>/dev/null || true
+    ffmpeg -y -f f32le -ar 16000 -ac 1 -i "$raw" "$out" 2>/dev/null || true
   elif command -v parec >/dev/null 2>&1; then
-    parec --format=s16le --rate=44100 --channels=1 -d 5 > "$out.raw" 2>/dev/null
-    ffmpeg -y -f s16le -ar 44100 -ac 1 -i "$out.raw" "$out" 2>/dev/null
+    # parec has no duration flag; use timeout. --device defaults to @DEFAULT_SINK@'s monitor.
+    timeout "$secs" parec --format=s16le --rate=44100 --channels=1 --record > "$raw" 2>/dev/null || true
+    ffmpeg -y -f s16le -ar 44100 -ac 1 -i "$raw" "$out" 2>/dev/null || true
   else
-    arecord -f cd -d "$secs" -q "$out" 2>/dev/null
+    arecord -f cd -d "$secs" -q "$out" 2>/dev/null || true
   fi
+  rm -f "$raw" 2>/dev/null || true
 }
 
 case "${1:---help}" in
@@ -49,7 +55,6 @@ case "${1:---help}" in
     out_dir="$(mktemp -d)"
     state="$out_dir/captions.txt"
     : > "$state"
-    # Open a passive kdialog that we update by sending it the file.
     kdialog --title "Kinetix Live Captions" --textbox "$state" 700 200 &
     kdpid=$!
     trap 'kill $kdpid 2>/dev/null; rm -rf "$out_dir"' EXIT

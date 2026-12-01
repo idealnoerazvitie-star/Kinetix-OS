@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Kinetix Handheld Preset — Steam-Deck-style optimizations for handhelds
-# (ROG Ally, Legion Go, Ayaneo, etc.). Configures TDP, Power button,
-# controller mapping guidance, and on-screen keyboard auto-toggle.
+# (ROG Ally, Legion Go, Ayaneo, etc.).
 set -Eeuo pipefail
 APP="Kinetix Handheld Preset"
 usage() {
@@ -17,7 +16,7 @@ Usage:
 detect: prints detected handheld model (ROG Ally, Legion Go, Steam Deck,
         Ayaneo, generic) if known.
 apply:  applies handheld-friendly Plasma settings:
-        - Power button = lock session (not suspend)
+        - Power button = lock session (not suspend)  [powerButtonAction=5]
         - On-screen keyboard auto-toggle in tablet mode
         - Touch-friendly icon size
         - Disable screen dimming on battery
@@ -45,20 +44,18 @@ backup_dir="$HOME/.config/kinetix/handheld-backup"
 
 apply() {
   mkdir -p "$backup_dir"
-  # Back up kdeglobals and kwinrc
   for f in kdeglobals kwinrc; do
     [[ -f "$HOME/.config/$f" ]] && cp "$HOME/.config/$f" "$backup_dir/$f.before"
   done
-  # Power button: lock, not suspend
-  kwriteconfig6 --file powermanagementprofilesrc --group "AC" --key "powerButtonAction" 1 2>/dev/null || true
-  kwriteconfig6 --file powermanagementprofilesrc --group "Battery" --key "powerButtonAction" 1 2>/dev/null || true
-  # Dim screen: off
+  # Power button: LockScreen. KDE powerdevil enum: 0=NoAction,1=Sleep,2=Hibernate,
+  # 3=SleepThenHibernate,4=Shutdown,5=LockScreen,6=PromptLogout.
+  kwriteconfig6 --file powermanagementprofilesrc --group "AC" --key "powerButtonAction" 5 2>/dev/null || true
+  kwriteconfig6 --file powermanagementprofilesrc --group "Battery" --key "powerButtonAction" 5 2>/dev/null || true
+  # Dim screen: off (0 sec)
   kwriteconfig6 --file powermanagementprofilesrc --group "Battery" --key "dimDisplayIdleTimeSec" 0 2>/dev/null || true
-  # On-screen keyboard auto-toggle
+  # On-screen keyboard
   kwriteconfig6 --file kwinrc --group "Wayland" --key "InputMethod" "$(command -v maliit-keyboard || echo /usr/bin/maliit-keyboard)" 2>/dev/null || true
-  # Touch-friendly icon size
   kwriteconfig6 --file kdeglobals --group "KDE" --key "widgetStyle" "Breeze" 2>/dev/null || true
-  # Power profile: balanced
   command -v powerprofilesctl >/dev/null 2>&1 && powerprofilesctl set balanced 2>/dev/null || true
   qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
   echo "Handheld preset applied. Backup in $backup_dir."
