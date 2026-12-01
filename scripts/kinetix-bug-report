@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Kinetix Bug Report — pre-fill a GitHub issue template with system info.
+# Opens the browser at the Kinetix issue tracker with a pre-filled body.
+set -Eeuo pipefail
+APP="Kinetix Bug Report"
+usage() {
+  cat <<'EOF'
+Kinetix Bug Report
+Usage:
+  kinetix-bug-report [--title "Short summary"] [--body "Description"]
+  kinetix-bug-report --help
+
+Opens the browser at the Kinetix GitHub issue tracker with a pre-filled
+template that includes sanitized system info.
+EOF
+}
+
+title=""
+body=""
+while (($#)); do
+  case "$1" in
+    --title) shift; title="$1" ;;
+    --body) shift; body="$1" ;;
+    --help|-h) usage; exit 0 ;;
+    *) echo "Unknown: $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+ISSUE_REPO="${KINETIX_ISSUE_REPO:-idealnoerazvitie-star/Kinetix-OS}"
+
+. /etc/os-release 2>/dev/null || PRETTY_NAME=Kinetix VERSION_ID=0
+
+sysinfo() {
+  cat <<EOF
+### System information
+
+- **Kinetix version**: ${VERSION_ID:-unknown}
+- **Kernel**: $(uname -r)
+- **Architecture**: $(dpkg --print-architecture 2>/dev/null || uname -m)
+- **Desktop**: KDE Plasma $(plasmashell --version 2>/dev/null | awk '{print $2}' || echo unknown)
+- **CPU**: $(awk -F: '/model name/ {gsub(/^ +/,"",$2); print $2; exit}' /proc/cpuinfo)
+- **RAM**: $(awk '/MemTotal:/ {printf "%.1f GiB", $2/1024/1024}' /proc/meminfo)
+- **GPU**: $(lspci -nn 2>/dev/null | grep -Ei 'VGA|3D|Display' | head -n1 | sed 's/^[0-9a-f:.]* //')
+- **Boot mode**: $([[ -d /sys/firmware/efi ]] && echo UEFI || echo BIOS)
+
+### What happened?
+
+${body:-_(describe what you expected vs what actually happened)_}
+
+### Steps to reproduce
+
+1.
+2.
+3.
+
+### Logs
+
+\`\`\`
+_(paste relevant output of \`journalctl -b\`, \`dmesg\`, or application logs here — redact personal information first)_
+\`\`\`
+EOF
+}
+
+# URL-encode the title and body for the GitHub issue template query params.
+encode() {
+  python3 -c "import urllib.parse, sys; print(urllib.parse.quote(sys.argv[1]))" "$1"
+}
+
+encoded_title="$(encode "Bug: ${title:-<short summary>}")"
+encoded_body="$(encode "$(sysinfo)")"
+
+url="https://github.com/${ISSUE_REPO}/issues/new?title=${encoded_title}&body=${encoded_body}"
+
+echo "Opening: $url"
+if command -v xdg-open >/dev/null 2>&1; then
+  xdg-open "$url"
+elif command -v kde-open >/dev/null 2>&1; then
+  kde-open "$url"
+else
+  echo "Open this URL manually: $url"
+fi

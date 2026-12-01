@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Kinetix Locale Setup — guided IME (Fcitx5 / IBus) and language pack
+# installer for global input.
+set -Eeuo pipefail
+APP="Kinetix Locale Setup"
+usage() {
+  cat <<'EOF'
+Kinetix Locale Setup
+Usage:
+  kinetix-locale-setup list
+  kinetix-locale-setup install LANG_CODE
+  kinetix-locale-setup set-ime fcitx5|ibus
+  kinetix-locale-setup menu
+  kinetix-locale-setup --help
+
+Supported LANG_CODE values:
+  ar  — Arabic (fonts + FCitx5 with m17n, RTL locale)
+  zh  — Chinese (Noto CJK + FCitx5 pinyin)
+  ja  — Japanese (Noto CJK + FCitx5 mozc or ibus-mozc)
+  ko  — Korean (Noto CJK + FCitx5 hangul)
+  hi  — Hindi (Noto Devanagari + IBus m17n)
+  ru  — Russian (fonts + locale)
+  fa  — Persian/Farsi (fonts + FCitx5 m17n, RTL)
+  he  — Hebrew (fonts + IBus m17n, RTL)
+  ur  — Urdu (fonts + FCitx5 m17n, RTL)
+  th  — Thai (fonts + IBus m17n)
+  vi  — Vietnamese (fonts + IBus m17n)
+EOF
+}
+
+lang_packages() {
+  case "$1" in
+    ar) echo "fonts-noto fonts-noto-arabic fonts-arabeyes fcitx5 fcitx5-m17n locales-all" ;;
+    zh) echo "fonts-noto-cjk fonts-noto-cjk-extra fcitx5 fcitx5-chinese-addons locales-all" ;;
+    ja) echo "fonts-noto-cjk fcitx5 fcitx5-mozc locales-all" ;;
+    ko) echo "fonts-noto-cjk fcitx5 fcitx5-hangul locales-all" ;;
+    hi) echo "fonts-noto fonts-noto-deva ibus ibus-m17n locales-all" ;;
+    ru) echo "fonts-noto locales-all" ;;
+    fa) echo "fonts-noto fonts-noto-arabic fcitx5 fcitx5-m17n locales-all" ;;
+    he) echo "fonts-noto ibus ibus-m17n locales-all" ;;
+    ur) echo "fonts-noto fonts-noto-arabic fcitx5 fcitx5-m17n locales-all" ;;
+    th) echo "fonts-noto fonts-noto-thai ibus ibus-m17n locales-all" ;;
+    vi) echo "fonts-noto ibus ibus-m17n locales-all" ;;
+    *) echo "" ;;
+  esac
+}
+
+case "${1:-menu}" in
+  list) echo "ar zh ja ko hi ru fa he ur th vi" ;;
+  install)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    lang="$2"
+    pkgs="$(lang_packages "$lang")"
+    [[ -n "$pkgs" ]] || { echo "Unknown language code: $lang" >&2; exit 2; }
+    sudo apt-get update
+    sudo apt-get install -y $pkgs
+    echo "Installed language pack for $lang."
+    ;;
+  set-ime)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    ime="$2"
+    case "$ime" in
+      fcitx5)
+        sudo apt-get install -y fcitx5 fcitx5-config-qt fcitx5-frontend-gtk3 fcitx5-frontend-qt5 im-config
+        im-config -n fcitx5
+        echo "IME set to Fcitx5. Log out and back in for changes to take effect."
+        ;;
+      ibus)
+        sudo apt-get install -y ibus ibus-gtk ibus-gtk3 im-config
+        im-config -n ibus
+        echo "IME set to IBus. Log out and back in for changes to take effect."
+        ;;
+      *) echo "Unknown IME: $ime" >&2; exit 2 ;;
+    esac
+    ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    lang="$(kdialog --title "$APP" --menu "Pick your language" \
+      ar "Arabic" zh "Chinese" ja "Japanese" ko "Korean" hi "Hindi" \
+      ru "Russian" fa "Persian" he "Hebrew" ur "Urdu" th "Thai" vi "Vietnamese")" || exit 0
+    kinetix-locale-setup install "$lang"
+    ime="$(kdialog --title "Input method" --menu "Pick an input method framework" \
+      fcitx5 "Fcitx5 (recommended for CJK, Arabic, Persian, Urdu)" \
+      ibus  "IBus (recommended for Hindi, Hebrew, Thai, Vietnamese)")" || exit 0
+    kinetix-locale-setup set-ime "$ime"
+    kdialog --msgbox "Language pack installed. Please log out and back in to apply changes."
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

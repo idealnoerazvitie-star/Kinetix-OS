@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Kinetix Hardware Submit — package lspci/lscpu/lsusb/boot log into a
+# sanitized report for the community hardware compatibility database.
+# Similar to Linux Mint's hardware submission tool. User must approve
+# before the report is generated and (optionally) uploaded.
+set -Eeuo pipefail
+APP="Kinetix Hardware Submit"
+usage() {
+  cat <<'EOF'
+Kinetix Hardware Submit
+Usage:
+  kinetix-hardware-submit preview
+  kinetix-hardware-submit save PATH
+  kinetix-hardware-submit upload
+  kinetix-hardware-submit --help
+
+preview: prints the sanitized report to stdout.
+save:    writes the report to PATH with owner-only permissions.
+upload:  uploads the report to the community hardware DB
+         (KINETIX_HWDB_URL, default: https://kinetix.example.org/api/hwdb)
+
+What is collected:
+  - CPU vendor and model name, core count, frequency
+  - RAM total
+  - PCI devices (lspci -nn)
+  - USB devices (lsusb)
+  - DMI product name and vendor (for matching)
+  - Kernel version and Kinetix version
+  - Boot log (dmesg) with MAC addresses redacted
+  - Whether the live session booted to SDDM
+
+What is redacted:
+  - MAC addresses (replaced with XX:XX:XX:XX:XX:XX)
+  - Hostname
+  - Username and home directory paths
+  - Serial numbers (DMI chassis serial, system serial)
+EOF
+}
+
+redact() {
+  # Redact MAC addresses, hostnames, serials from stdin.
+  sed -E \
+    -e 's/([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}/XX:XX:XX:XX:XX:XX/g' \
+    -e 's/\b([0-9a-fA-F]{4}:[0-9a-fA-F]{4}:[0-9a-fA-F]{4}\.[0-9a-fA-F]{4})\b/XXXX:XXXX:XXXX.XXXX/g' \
+    -e "s/$HOSTNAME/myhost/g" \
+    -e "s/$USER/myuser/g" \
+    -e "s|$HOME|/home/myuser|g" \
+    -e 's/(Serial Number|Serial|Chassis Serial):.*/\1: redacted/I' \
+    -e 's/(UUID):.*/\1: redacted/I'
+}
+
+build_report() {
+  . /etc/os-release 2>/dev/null || ID=kinetix VERSION_ID=0
+  {
+    echo "Kinetix OS hardware compatibility report"
+    echo "Generated: $(date -Is 2>/dev/null || date)"
+    echo
+    echo "== OS =="
+    echo "Distribution: ${PRETTY_NAME:-unknown}"
+    echo "Kernel: $(uname -r)"
+    echo
+    echo "== CPU =="
+    if command -v lscpu >/dev/null 2>&1; then
+      lscpu | grep -E '^(Architecture|CPU\(s\)|Model name|Vendor ID|CPU max MHz):' || true
+    fi
+    echo
+    echo "== Memory =="
+    free -h | awk 'NR==1 || NR==2'
+    echo
+    echo "== PCI devices =="
+    if command -v lspci >/dev/null 2>&1; then lspci -nn; fi
+    echo
+    echo "== USB devices =="
+    if command -v lsusb >/dev/null 2>&1; then lsusb; fi
+    echo
+    echo "== DMI =="
+    if command -v dmidecode >/dev/null 2>&1; then
+      sudo -n dmidecode -t system 2>/dev/null | grep -E '^(Manufacturer|Product Name):' | redact
+    fi
+    echo
+    echo "== Boot log (redacted) =="
+    if command -v dmesg >/dev/null 2>&1; then
+      sudo -n dmesg 2>/dev/null | tail -n 200 | redact
+    fi
+    echo
+    echo "== Boot success =="
+    if [[ -f /var/log/kinetix/boot-success ]]; then echo "true"; else echo "false"; fi
+  }
+}
+
+case "${1:-preview}" in
+  preview) build_report ;;
+  save)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    build_report > "$2"
+    chmod 600 "$2"
+    echo "Report saved to $2 (owner-only permissions)."
+    ;;
+  upload)
+    url="${KINETIX_HWDB_URL:-https://kinetix.example.org/api/hwdb}"
+    command -v curl >/dev/null 2>&1 || { echo "curl required." >&2; exit 1; }
+    payload="$(build_report)"
+    curl -sS -X POST -H "Content-Type: text/plain" -d "$payload" "$url" \
+      && echo "Uploaded to $url"
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

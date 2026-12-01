@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Kinetix MDNS Browser — discover AirPlay/Chromecast/Samba/SSH services
+# on the LAN via avahi-browse.
+set -Eeuo pipefail
+APP="Kinetix MDNS Browser"
+usage() {
+  cat <<'EOF'
+Kinetix MDNS Browser
+Usage:
+  kinetix-mdns-browser list [SERVICE_TYPE]
+  kinetix-mdns-browser resolve SERVICE_TYPE
+  kinetix-mdns-browser menu
+  kinetix-mdns-browser --help
+
+Default service types scanned:
+  _airplay._tcp        Apple AirPlay
+  _googlecast._tcp     Chromecast
+  _smb._tcp            Samba shares
+  _ssh._tcp            SSH hosts
+  _ipp._tcp            Printers
+  _raop._tcp           AirPlay audio
+  _http._tcp           HTTP services
+  _workstation._tcp    Other workstations
+
+Requires avahi-daemon and avahi-utils.
+EOF
+}
+
+types="_airplay._tcp _googlecast._tcp _smb._tcp _ssh._tcp _ipp._tcp _raop._tcp _http._tcp _workstation._tcp"
+
+list() {
+  command -v avahi-browse >/dev/null 2>&1 || { echo "avahi-utils required. sudo apt install avahi-utils" >&2; exit 1; }
+  local t="${1:-all}"
+  if [[ "$t" == "all" ]]; then
+    for s in $types; do
+      echo "== $s =="
+      avahi-browse -rt "$s" 2>/dev/null | grep -E '^[+;]' | head -n 10
+      echo
+    done
+  else
+    avahi-browse -rt "$t" 2>/dev/null | grep -E '^[+;]' | head -n 30
+  fi
+}
+
+case "${1:-menu}" in
+  list) list "${2:-all}" ;;
+  resolve)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    command -v avahi-browse >/dev/null 2>&1 || { echo "avahi-utils required." >&2; exit 1; }
+    avahi-browse -rt "$2" 2>/dev/null
+    ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    choice="$(kdialog --title "$APP" --menu "Pick a service type" \
+      all "_airplay._tcp _googlecast._tcp _smb._tcp _ssh._tcp _ipp._tcp _raop._tcp _http._tcp _workstation._tcp" \
+      _airplay._tcp "AirPlay receivers" \
+      _googlecast._tcp "Chromecast devices" \
+      _smb._tcp "Samba file shares" \
+      _ssh._tcp "SSH hosts" \
+      _ipp._tcp "Network printers" \
+      _raop._tcp "AirPlay audio" \
+      _http._tcp "HTTP services" \
+      _workstation._tcp "Other workstations")" || exit 0
+    out="$(mktemp)"
+    list "$choice" > "$out" 2>&1
+    kdialog --title "$APP — $choice" --textbox "$out" 700 500
+    rm -f "$out"
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
