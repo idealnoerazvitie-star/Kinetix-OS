@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# Kinetix Telemetry — opt-in anonymous usage metrics.
+# Reports: bundles installed, hardware class, boot success.
+# Submits to a community API (default: a GitHub-hosted JSON endpoint).
+# OFF by default. User must opt in.
+set -Eeuo pipefail
+APP="Kinetix Telemetry"
+usage() {
+  cat <<'EOF'
+Kinetix Telemetry (opt-in)
+Usage:
+  kinetix-telemetry status
+  kinetix-telemetry enable
+  kinetix-telemetry disable
+  kinetix-telemetry preview
+  kinetix-telemetry submit-now
+  kinetix-telemetry --help
+
+Telemetry is OPT-IN. No data is sent unless you run 'enable'.
+
+What is collected (preview before submitting):
+  - Kinetix version (from /etc/os-release)
+  - Architecture (amd64/arm64)
+  - CPU vendor and core count (no model string)
+  - Total RAM (rounded to GB)
+  - GPU vendor only (no model)
+  - List of installed Kinetix bundles (names only, no paths)
+  - Whether the live session booted to SDDM (boot success)
+  - A random per-install UUID (generated once, stored in /etc/kinetix/telemetry-uuid)
+
+What is NOT collected:
+  - Hostname, username, IP address, MAC address
+  - File contents, package lists beyond Kinetix bundle names
+  - Browser history, application usage, personal data
+
+Endpoint: configurable via KINETIX_TELEMETRY_URL env var.
+Default: https://kinetix.example.org/api/telemetry (placeholder).
+EOF
+}
+
+state="$HOME/.config/kinetix/telemetry-enabled"
+uuid_file="/etc/kinetix/telemetry-uuid"
+
+ensure_uuid() {
+  if [[ ! -f "$uuid_file" ]]; then
+    sudo mkdir -p "$(dirname "$uuid_file")"
+    sudo tee "$uuid_file" >/dev/null <<<"$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid)"
+    sudo chmod 644 "$uuid_file"
+  fi
+}
+
+preview() {
+  ensure_uuid
+  . /etc/os-release 2>/dev/null || ID=kinetix VERSION_ID=0
+  arch="$(dpkg --print-architecture 2>/dev/null || uname -m)"
+  cpu_vendor="$(awk '/vendor_id/ {print $3; exit}' /proc/cpuinfo 2>/dev/null | cut -d: -f1)"
+  cpu_cores="$(nproc 2>/dev/null || echo 1)"
+  ram_gb="$(awk '/MemTotal:/ {printf "%d", $2/1024/1024}' /proc/meminfo)"
+  gpu_vendor="unknown"
+  if command -v lspci >/dev/null 2>&1; then
+    gpu="$(lspci -nn | grep -Ei 'VGA|3D|Display' | head -n1)"
+    case "$gpu" in
+      *NVIDIA*)  gpu_vendor="nvidia" ;;
+      *AMD*|*Advanced Micro Devices*) gpu_vendor="amd" ;;
+      *Intel*)   gpu_vendor="intel" ;;
+    esac
+  fi
+  bundles=""
+  for f in /etc/kinetix/installed-bundles/*; do
+    [[ -f "$f" ]] && bundles="$bundles $(basename "$f")"
+  done
+  boot_ok="unknown"
+  if [[ -f /var/log/kinetix/boot-success ]]; then boot_ok="true"; else boot_ok="false"; fi
+  cat <<EOF
+{
+  "uuid": "$(cat "$uuid_file")",
+  "version": "${VERSION_ID:-0}",
+  "arch": "$arch",
+  "cpu_vendor": "$cpu_vendor",
+  "cpu_cores": $cpu_cores,
+  "ram_gb": $ram_gb,
+  "gpu_vendor": "$gpu_vendor",
+  "bundles": [$bundles],
+  "boot_success": $boot_ok,
+  "timestamp": "$(date -Is 2>/dev/null || date)"
+}
+EOF
+}
+
+case "${1:-status}" in
+  status)
+    if [[ -f "$state" ]]; then
+      echo "Telemetry: ENABLED ($(cat "$state"))"
+    else
+      echo "Telemetry: disabled (opt-in)"
+    fi
+    ;;
+  enable)
+    ensure_uuid
+    mkdir -p "$(dirname "$state")"
+    date -Is > "$state"
+    echo "Telemetry enabled. Run 'kinetix-telemetry preview' to see what would be sent."
+    echo "Run 'kinetix-telemetry submit-now' to send immediately, or wait for the daily timer."
+    ;;
+  disable)
+    rm -f "$state"
+    echo "Telemetry disabled. No further data will be sent."
+    ;;
+  preview) preview ;;
+  submit-now)
+    [[ -f "$state" ]] || { echo "Telemetry is disabled. Run 'kinetix-telemetry enable' first." >&2; exit 1; }
+    payload="$(preview)"
+    url="${KINETIX_TELEMETRY_URL:-https://kinetix.example.org/api/telemetry}"
+    if command -v curl >/dev/null 2>&1; then
+      curl -sS -X POST -H "Content-Type: application/json" -d "$payload" "$url" \
+        && echo "Submitted to $url"
+    else
+      echo "curl required to submit." >&2
+      exit 1
+    fi
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
