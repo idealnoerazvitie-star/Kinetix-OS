@@ -1,0 +1,42 @@
+# Kinetix GRUB theme — alpine-lake background, blue accent.
+# Place at /boot/grub/themes/kinetix/theme.txt
+
+title-text: "Kinetix OS"
+title-font: "Noto Sans Regular 24"
+title-color: "#e8eef7"
+desktop-image: "alpine-lake.png"
+desktop-color: "#0e1a2b"
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
+terminal-border: "0"
+terminal-line-spacing: "120%"
+
++ boot_menu {
+    left = 15%
+    top = 30%
+    width = 70%
+    height = 45%
+    item_font = "Noto Sans Regular 14"
+    item_color = "#e8eef7"
+    selected_item_color = "#5fa8ff"
+    item_height = 28
+    item_spacing = 6
+    icon_width = 0
+    icon_height = 0
+    item_icon_space = 0
+    item_pixmap_style = ""
+    selected_item_pixmap_style = ""
+    scrollbar = false
+}
+
++ label {
+    top = 80%
+    left = 15%
+    width = 70%
+    text = "Use ↑/↓ to select, Enter to boot, 'e' to edit."
+    align = "left"
+    color = "#9bb0c9"
+    font = "Noto Sans Regular 11"
+}
