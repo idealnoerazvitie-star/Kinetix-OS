@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Kinetix AI Installer — pre-flight GPU/VRAM check + guided Ollama model pull.
+# Does not download models unless --pull is given.
+set -Eeuo pipefail
+APP="Kinetix AI Installer"
+usage() {
+  cat <<'EOF'
+Kinetix AI Installer
+Usage:
+  kinetix-ai-installer probe
+  kinetix-ai-installer recommend
+  kinetix-ai-installer pull MODEL_NAME
+  kinetix-ai-installer menu
+  kinetix-ai-installer --help
+
+probe: reports CPU, RAM, GPU vendor and VRAM (if detectable).
+recommend: prints suggested Ollama models for the detected hardware.
+pull: downloads a specific Ollama model (requires ollama installed and running).
+EOF
+}
+
+probe_gpu() {
+  if command -v lspci >/dev/null 2>&1; then
+    lspci -nn | grep -Ei 'VGA|3D|Display' | head -n 5
+  fi
+  echo
+  # NVIDIA
+  if command -v nvidia-smi >/dev/null 2>&1; then
+    echo "NVIDIA GPU:"
+    nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader 2>&1 | head -n 5
+  fi
+  # AMD
+  if command -v rocminfo >/dev/null 2>&1; then
+    echo "AMD ROCm:"
+    rocminfo 2>&1 | grep -E 'Marketing Name|Name:' | head -n 6
+  fi
+  # Intel / generic via Mesa
+  if command -v vulkaninfo >/dev/null 2>&1; then
+    echo "Vulkan devices:"
+    vulkaninfo --summary 2>/dev/null | grep -E 'deviceName|apiVersion' | head -n 8 || true
+  fi
+  echo
+  echo "CPU: $(awk -F: '/model name/ {print $2; exit}' /proc/cpuinfo | sed 's/^ //')"
+  echo "RAM: $(awk '/MemTotal:/ {printf "%.1f GiB\n", $2/1024/1024}' /proc/meminfo)"
+}
+
+recommend() {
+  ram_gb=$(awk '/MemTotal:/ {printf "%.0f", $2/1024/1024}' /proc/meminfo)
+  has_nvidia=0; has_amd=0
+  command -v nvidia-smi >/dev/null 2>&1 && has_nvidia=1
+  command -v rocminfo >/dev/null 2>&1 && has_amd=1
+  echo "Suggested Ollama models (CPU fallback is automatic):"
+  if (( ram_gb >= 32 )); then
+    echo "  llama3.1:70b        (high-end, needs ~40GB RAM or 24GB VRAM)"
+    echo "  qwen2.5:32b         (general-purpose, ~20GB RAM)"
+  fi
+  if (( ram_gb >= 16 )); then
+    echo "  llama3.1:8b         (balanced, ~8GB RAM)"
+    echo "  mistral-nemo        (multilingual, ~8GB RAM)"
+    echo "  qwen2.5:14b         (reasoning, ~10GB RAM)"
+  fi
+  if (( ram_gb >= 8 )); then
+    echo "  llama3.2:3b         (lightweight, ~4GB RAM)"
+    echo "  phi3:mini           (lightweight reasoning, ~4GB RAM)"
+  fi
+  echo "  deepseek-coder-v2   (code completion)"
+  echo "  nomic-embed-text    (embeddings for RAG)"
+  echo
+  if (( has_nvidia )); then echo "NVIDIA GPU detected — models will use CUDA acceleration."; fi
+  if (( has_amd ));    then echo "AMD ROCm detected — models will use ROCm acceleration."; fi
+  if (( !has_nvidia && !has_amd )); then echo "No discrete GPU detected — models will run on CPU (slower)."; fi
+}
+
+case "${1:-menu}" in
+  probe) probe_gpu ;;
+  recommend) recommend ;;
+  pull)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    command -v ollama >/dev/null 2>&1 || { echo "ollama not installed. Install via 'sudo apt install ollama' or the local-ai bundle." >&2; exit 1; }
+    systemctl is-active ollama >/dev/null 2>&1 || sudo systemctl start ollama
+    ollama pull "$2"
+    ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required for menu." >&2; exit 1; }
+    probe_gpu > /tmp/kinetix-ai-probe.txt
+    recommend >> /tmp/kinetix-ai-probe.txt
+    kdialog --title "$APP" --textbox /tmp/kinetix-ai-probe.txt 700 500
+    model="$(kdialog --title "Pull Ollama model" --inputbox "Enter model name (e.g. llama3.1:8b):" "llama3.1:8b")" || exit 0
+    kinetix-ai-installer pull "$model"
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Kinetix Live Captions — Whisper real-time transcription piped to a
+# Plasma caption overlay via kdialog (or stdout).
+# Requires: whisper, ffmpeg, PipeWire (pw-cat) or PulseAudio (parec).
+set -Eeuo pipefail
+usage() {
+  cat <<'EOF'
+Kinetix Live Captions
+Usage:
+  kinetix-live-captions stdout
+  kinetix-live-captions kdialog
+  kinetix-live-captions --help
+
+Captures 5-second audio chunks from the default input, transcribes via
+Whisper (tiny model), and prints/appends the result.
+
+stdout: prints transcripts to stdout.
+kdialog: opens a kdialog textbox that updates with new transcripts.
+EOF
+}
+
+capture_chunk() {
+  local out="$1" secs="${2:-5}"
+  if command -v pw-cat >/dev/null 2>&1; then
+    pw-cat --record -f f32 -d 5 --output-file "$out" 2>/dev/null
+  elif command -v parec >/dev/null 2>&1; then
+    parec --format=s16le --rate=44100 --channels=1 -d 5 > "$out.raw" 2>/dev/null
+    ffmpeg -y -f s16le -ar 44100 -ac 1 -i "$out.raw" "$out" 2>/dev/null
+  else
+    arecord -f cd -d "$secs" -q "$out" 2>/dev/null
+  fi
+}
+
+case "${1:---help}" in
+  stdout)
+    command -v whisper >/dev/null 2>&1 || { echo "whisper not installed." >&2; exit 1; }
+    out_dir="$(mktemp -d)"
+    trap 'rm -rf "$out_dir"' EXIT
+    while true; do
+      capture_chunk "$out_dir/chunk.wav" 5 || break
+      whisper "$out_dir/chunk.wav" --model tiny --language en --output_format txt --output_dir "$out_dir" 2>/dev/null
+      cat "$out_dir/chunk.txt" 2>/dev/null
+      echo
+    done
+    ;;
+  kdialog)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    command -v whisper >/dev/null 2>&1 || { echo "whisper not installed." >&2; exit 1; }
+    out_dir="$(mktemp -d)"
+    state="$out_dir/captions.txt"
+    : > "$state"
+    # Open a passive kdialog that we update by sending it the file.
+    kdialog --title "Kinetix Live Captions" --textbox "$state" 700 200 &
+    kdpid=$!
+    trap 'kill $kdpid 2>/dev/null; rm -rf "$out_dir"' EXIT
+    while kill -0 "$kdpid" 2>/dev/null; do
+      capture_chunk "$out_dir/chunk.wav" 5 || break
+      whisper "$out_dir/chunk.wav" --model tiny --language en --output_format txt --output_dir "$out_dir" 2>/dev/null
+      cat "$out_dir/chunk.txt" 2>/dev/null >> "$state"
+      echo >> "$state"
+      sleep 1
+    done
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Kinetix USB Persistent — create a persistent-overlay USB stick.
+set -Eeuo pipefail
+APP="Kinetix USB Persistent"
+usage() {
+  cat <<'EOF'
+Kinetix USB Persistent
+Usage:
+  kinetix-usb-persistent create ISO_PATH USB_DEVICE [PERSIST_SIZE_MB]
+  kinetix-usb-persistent --help
+
+Example:
+  sudo kinetix-usb-persistent create kinetix-0.1-amd64.iso /dev/sdX 4096
+
+Writes the ISO to USB_DEVICE, creates a persistence partition of
+PERSIST_SIZE_MB (default 4096) and a persistence.conf overlay. The USB
+boots into the Kinetix live session with persistence enabled.
+
+DANGER: this overwrites USB_DEVICE. Back up the stick first.
+EOF
+}
+
+case "${1:---help}" in
+  create)
+    [[ -n "${2:-}" && -n "${3:-}" ]] || { usage >&2; exit 2; }
+    iso="$2"; dev="$3"; size="${4:-4096}"
+    [[ -f "$iso" ]] || { echo "ISO not found: $iso" >&2; exit 1; }
+    [[ -b "$dev" ]] || { echo "Not a block device: $dev" >&2; exit 1; }
+    echo "WARNING: about to overwrite $dev with $iso (persistence ${size}MB)."
+    read -rp "Type the device name to confirm (e.g. sdX): " confirm
+    [[ "$confirm" == "$(basename "$dev")" ]] || { echo "Confirmation did not match. Aborting." >&2; exit 2; }
+    sudo dd if="$iso" of="$dev" bs=4M conv=fsync status=progress
+    sync
+    sudo parted -s "$dev" mkpart primary ext4 100% 100%
+    part="${dev}$(if [[ "$dev" == /dev/nvme* ]]; then echo p1; else echo 1; fi)"
+    sudo partprobe "$dev" || true
+    sleep 2
+    sudo mkfs.ext4 -F -L persistence "$part"
+    mnt="$(mktemp -d)"
+    trap 'sudo umount "$mnt" 2>/dev/null || true; rmdir "$mnt" 2>/dev/null || true' EXIT
+    sudo mount "$part" "$mnt"
+    echo "/ union" | sudo tee "$mnt/persistence.conf" >/dev/null
+    sudo umount "$mnt"
+    sync
+    echo "Persistent USB created on $dev."
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Kinetix Tiling Toggle — one-click enable/disable Polonium (KWin tiling)
+# if installed via the KDE Plasma Marketplace.
+set -Eeuo pipefail
+APP="Kinetix Tiling Toggle"
+usage() {
+  cat <<'EOF'
+Kinetix Tiling Toggle
+Usage:
+  kinetix-tiling-toggle status
+  kinetix-tiling-toggle enable
+  kinetix-tiling-toggle disable
+  kinetix-tiling-toggle menu
+  kinetix-tiling-toggle --help
+
+Requires Polonium (KWin 6 tiling script) installed from
+https://store.kde.org/p/1909144 — the script does not auto-install it.
+EOF
+}
+
+polonium_dir="$HOME/.local/share/kwin/scripts/polonium"
+
+is_enabled() {
+  [[ -f "$polonium_dir/metadata.json" ]] && kwriteconfig6 --file kwinrc --group Plugins --key poloniumEnabled true 2>/dev/null
+  grep -q 'poloniumEnabled=true' "$HOME/.config/kwinrc" 2>/dev/null
+}
+
+case "${1:-status}" in
+  status)
+    if [[ -d "$polonium_dir" ]]; then
+      if is_enabled; then echo "enabled"; else echo "disabled"; fi
+    else
+      echo "not installed"
+    fi
+    ;;
+  enable)
+    [[ -d "$polonium_dir" ]] || { echo "Polonium not installed. Get it from https://store.kde.org/p/1909144" >&2; exit 1; }
+    kwriteconfig6 --file kwinrc --group Plugins --key poloniumEnabled true
+    qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
+    echo "Polonium tiling enabled."
+    ;;
+  disable)
+    kwriteconfig6 --file kwinrc --group Plugins --key poloniumEnabled false
+    qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
+    echo "Polonium tiling disabled."
+    ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    cur="$(kinetix-tiling-toggle status)"
+    choice="$(kdialog --title "$APP" --menu "Current: $cur" \
+      enable  "Enable tiling (Polonium)" \
+      disable "Disable tiling")" || exit 0
+    kinetix-tiling-toggle "$choice"
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

@@ -1,0 +1,12 @@
+# Color palette for the Kinetix GRUB theme.
+# Referenced by theme.txt; can be overridden by users.
+
+# Background and text
+bg-dark:        #0e1a2b
+bg-mid:         #1d3a5c
+fg-bright:      #e8eef7
+fg-dim:         #9bb0c9
+accent-blue:    #5fa8ff
+accent-cyan:    #7fd6ff
+accent-warning: #ffb35a
+accent-error:   #ff7a7a

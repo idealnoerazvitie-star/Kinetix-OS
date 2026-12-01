@@ -1,0 +1,57 @@
+name: Sign release
+#
+# Copy this file to .github/workflows/sign-release.yml to enable.
+# Requires a self-hosted runner tagged 'self-hosted-signer' with the
+# maintainer GPG signing key imported, and the KINETIX_SIGN_KEY secret
+# set to the key fingerprint. Set repo variable KINETIX_SIGNER=true to enable.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag to sign (e.g. v0.1)'
+        required: true
+
+jobs:
+  sign:
+    runs-on: self-hosted-signer
+    if: ${{ vars.KINETIX_SIGNER == 'true' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve tag
+        id: tag
+        run: |
+          if [[ -n "${{ github.event.inputs.release_tag }}" ]]; then
+            echo "tag=${{ github.event.inputs.release_tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p assets && cd assets
+          gh release download "${{ steps.tag.outputs.tag }}" \
+            --pattern '*.iso' --pattern 'SHA256SUMS' --clobber
+
+      - name: Sign assets
+        env:
+          KINETIX_SIGN_KEY: ${{ secrets.KINETIX_SIGN_KEY }}
+        run: |
+          cd assets
+          for iso in *.iso; do
+            bash ../scripts/kinetix-iso-sign "$iso" SHA256SUMS
+          done
+
+      - name: Upload signatures to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd assets
+          gh release upload "${{ steps.tag.outputs.tag }}" \
+            *.sig SHA256SUMS.asc --clobber

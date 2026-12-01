@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Kinetix ZRAM Tuning — preset selector for zram-tools.
+set -Eeuo pipefail
+APP="Kinetix ZRAM Tuning"
+usage() {
+  cat <<'EOF'
+Kinetix ZRAM Tuning
+Usage:
+  kinetix-zram-tuning status
+  kinetix-zram-tuning apply low-ram|balanced|high-ram|server
+  kinetix-zram-tuning menu
+  kinetix-zram-tuning --help
+
+Modifies /etc/default/zramswap and /etc/sysctl.d/99-kinetix-zram.conf.
+Requires zram-tools installed and the zramswap service.
+EOF
+}
+
+status() {
+  systemctl status zramswap --no-pager 2>&1 | head -n 8 || true
+  echo
+  swapon --show 2>/dev/null || true
+  zramctl 2>/dev/null || true
+  echo
+  echo "Current /etc/default/zramswap:"
+  cat /etc/default/zramswap 2>/dev/null || echo "(missing)"
+}
+
+apply_preset() {
+  local p="$1"
+  local pct alg swapness cluster
+  case "$p" in
+    low-ram)      pct=75; alg='lz4';  swapness=180; cluster=0 ;;
+    balanced)     pct=50; alg='lz4';  swapness=100; cluster=0 ;;
+    high-ram)     pct=25; alg='lz4';  swapness=60;  cluster=3 ;;
+    server)       pct=50; alg='zstd'; swapness=60;  cluster=3 ;;
+    *) echo "Unknown preset: $p" >&2; exit 2 ;;
+  esac
+  sudo tee /etc/default/zramswap >/dev/null <<EOF
+# Kinetix ZRAM preset: $p
+ALGO=$alg
+PERCENT=$pct
+PRIORITY=100
+EOF
+  sudo tee /etc/sysctl.d/99-kinetix-zram.conf >/dev/null <<EOF
+vm.swappiness=$swapness
+vm.page-cluster=$cluster
+EOF
+  sudo systemctl restart zramswap
+  echo "ZRAM preset '$p' applied."
+  zramctl
+}
+
+case "${1:-status}" in
+  status) status ;;
+  apply) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; apply_preset "$2" ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    choice="$(kdialog --title "$APP" --menu "Pick a ZRAM preset" \
+      low-ram  "75% lz4, swappiness 180 (low-RAM machines)" \
+      balanced "50% lz4, swappiness 100 (default)" \
+      high-ram "25% lz4, swappiness 60 (high-RAM desktop)" \
+      server   "50% zstd, swappiness 60 (server workloads)")" || exit 0
+    apply_preset "$choice"
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

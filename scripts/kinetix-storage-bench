@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Kinetix Storage Benchmark — one-click KDiskMark-style test.
+set -Eeuo pipefail
+APP="Kinetix Storage Benchmark"
+usage() {
+  cat <<'EOF'
+Kinetix Storage Benchmark
+Usage:
+  kinetix-storage-bench PATH [SIZE_MB]
+  kinetix-storage-bench --help
+
+Runs sequential read/write and random read/write tests against the
+filesystem containing PATH (default: ~). SIZE_MB defaults to 1024.
+Requires fio.
+EOF
+}
+
+case "${1:---help}" in
+  --help|-h) usage; exit 0 ;;
+esac
+
+target="${1:-$HOME}"
+size="${2:-1024}"
+command -v fio >/dev/null 2>&1 || { echo "fio not installed. Install with: sudo apt install fio" >&2; exit 1; }
+[[ -d "$target" ]] || { echo "Not a directory: $target" >&2; exit 1; }
+
+testfile="$(mktemp -p "$target" kinetix-bench.XXXXXX)"
+trap 'rm -f "$testfile"' EXIT
+
+echo "Target: $target"
+echo "Test file: $testfile"
+echo
+echo "== Sequential read (${size}MB, 1M block) =="
+fio --name=seqread --filename="$testfile" --rw=read --bs=1M --size="${size}M" --runtime=15 --time_based --group_reporting 2>&1 | grep -E 'READ:|WRITE:'
+echo
+echo "== Sequential write (${size}MB, 1M block) =="
+fio --name=seqwrite --filename="$testfile" --rw=write --bs=1M --size="${size}M" --runtime=15 --time_based --group_reporting 2>&1 | grep -E 'READ:|WRITE:'
+echo
+echo "== Random read (4K block) =="
+fio --name=randread --filename="$testfile" --rw=randread --bs=4K --size="${size}M" --runtime=15 --time_based --group_reporting --ioengine=libaio --iodepth=32 2>&1 | grep -E 'READ:|WRITE:'
+echo
+echo "== Random write (4K block) =="
+fio --name=randwrite --filename="$testfile" --rw=randwrite --bs=4K --size="${size}M" --runtime=15 --time_based --group_reporting --ioengine=libaio --iodepth=32 2>&1 | grep -E 'READ:|WRITE:'

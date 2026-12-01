@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# Kinetix Gaming — ProtonUp-Qt wrapper, anti-cheat compatibility check,
+# game library scanner, GameMode auto-toggle, controller pairing,
+# save cloud sync, Mangohud preset profiles.
+set -Eeuo pipefail
+APP="Kinetix Gaming"
+usage() {
+  cat <<'EOF'
+Kinetix Gaming
+Usage:
+  kinetix-gaming protonup
+  kinetix-gaming anticheat GAME_NAME
+  kinetix-gaming scan-libraries
+  kinetix-gaming gamemode-on|gamemode-off
+  kinetix-gaming pair-controller
+  kinetix-gaming save-sync GAME_NAME
+  kinetix-gaming mangohud-profile list|apply PROFILE
+  kinetix-gaming menu
+  kinetix-gaming --help
+EOF
+}
+
+require_kdialog() { command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }; }
+
+case "${1:-menu}" in
+  protonup)
+    if command -v protonup-qt >/dev/null 2>&1; then
+      protonup-qt
+    elif command -v protonup >/dev/null 2>&1; then
+      protonup
+    else
+      echo "ProtonUp-Qt not installed. Install via Flatpak: com.davidoeks.ProtonUp-Qt" >&2
+      exit 1
+    fi
+    ;;
+  anticheat)
+    [[ -n "${2:-}" ]] || { echo "Game name required." >&2; exit 2; }
+    game="$2"
+    # Scrape areweanticheatyet.com static catalog (vendored copy).
+    catalog="$(dirname "$(readlink -f "$0")")/../config/areweanticheatyet.json"
+    [[ -f "$catalog" ]] || { echo "Catalog not found: $catalog" >&2; exit 1; }
+    # Use jq if available, else grep.
+    if command -v jq >/dev/null 2>&1; then
+      status="$(jq -r --arg g "$game" '.[] | select(.title | ascii_downcase | contains($g|ascii_downcase)) | "\(.title): \(.status) (\(.reference // "no link"))"' "$catalog" 2>/dev/null | head -n 5)"
+    else
+      status="$(grep -i "$game" "$catalog" | head -n 5)"
+    fi
+    if [[ -z "$status" || "$status" == "" ]]; then
+      echo "Game '$game' not in the anti-cheat catalog. Check https://areweanticheatyet.com manually."
+    else
+      echo "$status"
+    fi
+    ;;
+  scan-libraries)
+    echo "Scanning game libraries..."
+    for d in ~/.steam/steam/steamapps/common ~/.local/share/Steam/steamapps/common ~/.var/app/com.heroicgameslauncher.hgl/config/heroic/gamedb ~/.config/lutris/games; do
+      [[ -d "$d" ]] && { echo "== $d =="; ls -1 "$d" 2>/dev/null | head -n 20; }
+    done
+    ;;
+  gamemode-on)
+    command -v gamemoded >/dev/null 2>&1 || { echo "gamemode not installed." >&2; exit 1; }
+    gamemoded --request 2>/dev/null || systemctl --user start gamemoded 2>/dev/null || true
+    echo "GameMode requested."
+    ;;
+  gamemode-off)
+    command -v gamemoded >/dev/null 2>&1 || exit 0
+    gamemoded --revoke 2>/dev/null || true
+    echo "GameMode revoked."
+    ;;
+  pair-controller)
+    echo "Controller pairing wizard."
+    if command -v dualsensectl >/dev/null 2>&1; then echo "dualsensectl available: pair DualSense via Bluetooth settings."; fi
+    if command -v bluetoothctl >/dev/null 2>&1; then echo "Run 'bluetoothctl scan on' to discover controllers."; fi
+    if ! lsmod | grep -q xpadneo 2>/dev/null; then echo "Install xpadneo for Xbox controller support: sudo apt install xpadneo-dkms"; fi
+    ;;
+  save-sync)
+    [[ -n "${2:-}" ]] || { echo "Game name required." >&2; exit 2; }
+    game="$2"
+    if ! command -v rclone >/dev/null 2>&1; then echo "rclone required." >&2; exit 1; fi
+    # Map common game save locations.
+    case "$(echo "$game" | tr '[:upper:]' '[:lower:]')" in
+      *witcher*) src="~/.steam/steam/userdata/*/755890/*" ;;
+      *skyrim*)  src="~/.steam/steam/userdata/*/72850/*" ;;
+      *fallout*) src="~/.steam/steam/userdata/*/22380/*" ;;
+      *) src="~/.steam/steam/userdata" ;;
+    esac
+    src="$(eval echo "$src")"
+    rclone copy "$src" "kinetix-saves:/$game" --backup-dir "kinetix-saves:/backup/$(date +%Y%m%d)/$game" 2>&1 | tail -n 10
+    echo "Synced $game saves to kinetix-saves:/$game"
+    ;;
+  mangohud-profile)
+    case "${2:-list}" in
+      list) echo "balanced performance minimal debug" ;;
+      apply)
+        profile="${3:-balanced}"
+        case "$profile" in
+          balanced)    vals="cpu_stats,gpu_stats,ram,vram,fps,frame_timing" ;;
+          performance) vals="fps,frame_timing,gpu_name,gpu_stats,cpu_stats,ram" ;;
+          minimal)     vals="fps" ;;
+          debug)       vals="full" ;;
+          *) echo "Unknown profile." >&2; exit 2 ;;
+        esac
+        mkdir -p "$HOME/.config"
+        echo "MANGOHUD=$vals" > "$HOME/.config/MangoHud.conf"
+        echo "Mangohud profile '$profile' applied."
+        ;;
+    esac
+    ;;
+  menu)
+    require_kdialog
+    choice="$(kdialog --title "$APP" --menu "Kinetix Gaming" \
+      protonup        "ProtonUp-Qt (install GE-Proton builds)" \
+      anticheat       "Anti-cheat compatibility check" \
+      scan-libraries  "Scan Steam/Lutris/Heroic libraries" \
+      gamemode-on     "Enable GameMode" \
+      gamemode-off    "Disable GameMode" \
+      pair-controller "Controller pairing wizard" \
+      save-sync       "Sync game saves to cloud" \
+      mangohud-profile "Mangohud/GOverlay preset profiles")" || exit 0
+    case "$choice" in
+      mangohud-profile|anticheat|save-sync)
+        extra="$(kdialog --title "$choice" --inputbox "Enter game or profile name:" "")" || exit 0
+        kinetix-gaming "$choice" "$extra"
+        ;;
+      *) kinetix-gaming "$choice" ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

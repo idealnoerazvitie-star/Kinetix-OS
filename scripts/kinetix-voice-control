@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Kinetix Voice Control — Whisper (local) transcribe + LLM → Plasma action.
+# Listens for 5 seconds, transcribes, matches to a Plasma action.
+# Requires: whisper (pip install openai-whisper), ffmpeg, kdialog.
+set -Eeuo pipefail
+usage() {
+  cat <<'EOF'
+Kinetix Voice Control
+Usage:
+  kinetix-voice-control once [SECONDS]
+  kinetix-voice-control loop
+  kinetix-voice-control --help
+
+once: records SECONDS (default 5) of audio, transcribes via Whisper,
+      and executes a matched Plasma action.
+loop: continuously listens (Ctrl+C to stop).
+
+Recognized phrases (case-insensitive substring match):
+  open dolphin / open konsole / open firefox
+  take screenshot / screenshot
+  dark theme / light theme
+  mute / unmute
+  volume up / volume down
+  lock screen
+EOF
+}
+
+record() {
+  local secs="${1:-5}" out="/tmp/kinetix-voice.wav"
+  arecord -f cd -d "$secs" -q "$out" 2>/dev/null || ffmpeg -f alsa -i default -t "$secs" -y "$out" 2>/dev/null
+  echo "$out"
+}
+
+transcribe() {
+  command -v whisper >/dev/null 2>&1 || { echo "whisper not installed." >&2; return 1; }
+  whisper "$1" --model tiny --language en --output_format txt --output_dir /tmp/kinetix-voice-out 2>/dev/null
+  cat /tmp/kinetix-voice-out/*.txt 2>/dev/null | tr -d '\n' | tr '[:upper:]' '[:lower:]'
+}
+
+act() {
+  local phrase="$1"
+  case "$phrase" in
+    *"open dolphin"*) dolphin & ;;
+    *"open konsole"*) konsole & ;;
+    *"open firefox"*) (firefox || firefox-esr) & ;;
+    *"screenshot"*) spectacle -b ;;
+    *"dark theme"*) lookandfeeltool --apply org.kde.breezedark.desktop 2>/dev/null || true ;;
+    *"light theme"*) lookandfeeltool --apply org.kde.breeze.desktop 2>/dev/null || true ;;
+    *"mute"*) amixer -q -D pulse sset Master toggle 2>/dev/null || true ;;
+    *"volume up"*) amixer -q -D pulse sset Master 5%+ 2>/dev/null || true ;;
+    *"volume down"*) amixer -q -D pulse sset Master 5%- 2>/dev/null || true ;;
+    *"lock screen"*) loginctl lock-session ;;
+    *) echo "(no action matched: $phrase)" ;;
+  esac
+}
+
+once() {
+  local f; f="$(record "${1:-5}")" || { echo "Recording failed." >&2; exit 1; }
+  local phrase; phrase="$(transcribe "$f")" || { echo "Transcription failed." >&2; exit 1; }
+  echo "Heard: $phrase"
+  act "$phrase"
+}
+
+case "${1:---help}" in
+  once) shift; once "$@" ;;
+  loop)
+    trap 'echo "Stopping."; exit 0' INT
+    while true; do once 5; sleep 1; done
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

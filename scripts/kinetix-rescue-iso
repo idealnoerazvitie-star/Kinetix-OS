@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Kinetix Rescue ISO builder.
+set -Eeuo pipefail
+APP="Kinetix Rescue ISO"
+usage() {
+  cat <<'EOF'
+Kinetix Rescue ISO
+Usage:
+  kinetix-rescue-iso build [OUTPUT_DIR]
+  kinetix-rescue-iso --help
+
+Builds a minimal Kinetix-based rescue ISO containing:
+  - gparted, gdisk, testdisk, parted
+  - chroot, debootstrap, schroot
+  - btrfs-progs, e2fsprogs, xfsprogs, f2fs-tools
+  - lvm2, mdadm, cryptsetup
+  - rclone, restic
+  - lynis, rkhunter, chkrootkit, debsums
+  - fsarchiver, partclone, partimage
+  - grub-pc-bin, grub-efi-amd64-bin, mtools
+  - NetworkManager, openssh-client
+
+Requires: live-build, debootstrap, xorriso, squashfs-tools.
+EOF
+}
+
+case "${1:---help}" in
+  build)
+    outdir="${2:-$HOME/kinetix-rescue}"
+    mkdir -p "$outdir"
+    work="$(mktemp -d)"
+    trap 'rm -rf "$work"' EXIT
+    cd "$work"
+    lb config \
+      --distribution trixie \
+      --architecture amd64 \
+      --binary-images iso-hybrid \
+      --bootloader syslinux,grub-efi \
+      --debian-installer none \
+      --iso-volume "Kinetix Rescue" \
+      --iso-application "Kinetix Rescue ISO" \
+      --parent-debian-distribution trixie \
+      --security true \
+      --updates true
+    mkdir -p config/package-lists
+    cat > config/package-lists/rescue.list.chroot <<'EOF'
+linux-image-amd64
+live-boot
+live-config
+live-config-systemd
+kde-plasma-desktop
+sddm
+konsole
+dolphin
+parted
+gdisk
+gparted
+testdisk
+btrfs-progs
+e2fsprogs
+xfsprogs
+f2fs-tools
+lvm2
+mdadm
+cryptsetup
+rclone
+restic
+lynis
+rkhunter
+chkrootkit
+debsums
+fsarchiver
+partclone
+partimage
+grub-pc-bin
+grub-efi-amd64-bin
+mtools
+network-manager
+openssh-client
+less
+vim
+nano
+htop
+EOF
+    mkdir -p config/hooks/normal
+    cat > config/hooks/normal/01-rescue-user.hook.chroot <<'EOF'
+#!/bin/sh
+set -e
+useradd -m -s /bin/bash rescue || true
+echo 'rescue:rescue' | chpasswd
+usermod -aG sudo rescue
+echo 'rescue ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/rescue
+chmod 0440 /etc/sudoers.d/rescue
+EOF
+    chmod +x config/hooks/normal/01-rescue-user.hook.chroot
+    sudo lb build
+    mv live-image-amd64.hybrid.iso "$outdir/kinetix-rescue-$(date +%Y%m%d).iso"
+    (cd "$outdir" && sha256sum kinetix-rescue-*.iso > SHA256SUMS)
+    echo "Rescue ISO built in $outdir"
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

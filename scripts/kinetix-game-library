@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Kinetix Game Library — unified Plasma widget data source.
+# Scans Steam, Lutris, Heroic libraries and writes a unified JSON
+# to ~/.cache/kinetix/game-library.json that a Plasma widget can read.
+set -Eeuo pipefail
+usage() {
+  cat <<'EOF'
+Kinetix Game Library scanner
+Usage:
+  kinetix-game-library scan
+  kinetix-game-library list
+  kinetix-game-library --help
+EOF
+}
+
+out="$HOME/.cache/kinetix/game-library.json"
+
+case "${1:-scan}" in
+  scan)
+    mkdir -p "$(dirname "$out")"
+    {
+      echo '['
+      first=1
+      scan_dir() {
+        local src="$1" dir="$2"
+        [[ -d "$dir" ]] || return 0
+        for g in "$dir"/*/; do
+          [[ -d "$g" ]] || continue
+          name="$(basename "$g")"
+          (( first )) || echo ','
+          printf '  {"source": "%s", "name": "%s", "path": "%s"}' "$src" "$name" "$g"
+          first=0
+        done
+      }
+      scan_dir steam  "$HOME/.steam/steam/steamapps/common"
+      scan_dir steam  "$HOME/.local/share/Steam/steamapps/common"
+      scan_dir lutris "$HOME/.config/lutris/games"
+      scan_dir heroic "$HOME/.var/app/com.heroicgameslauncher.hgl/config/heroic/gamedb"
+      echo
+      echo ']'
+    } > "$out"
+    echo "Library written to $out."
+    ;;
+  list)
+    [[ -f "$out" ]] || kinetix-game-library scan
+    if command -v jq >/dev/null 2>&1; then
+      jq -r '.[] | "\(.source)\t\(.name)"' "$out"
+    else
+      cat "$out"
+    fi
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

@@ -1,0 +1,77 @@
+name: QEMU smoke test
+#
+# Copy this file to .github/workflows/qemu-smoke-test.yml to enable.
+# Requires a self-hosted runner tagged 'self-hosted-kvm' with KVM, OVMF,
+# live-build, debootstrap, xorriso and squashfs-tools installed.
+# Set repo variable KINETIX_QEMU_RUNNER=true to enable.
+
+on:
+  push:
+    branches: [main, feature/*]
+    paths:
+      - 'scripts/**'
+      - 'config/**'
+      - 'config/workflow-templates/qemu-smoke-test.yml'
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  qemu-smoke-test:
+    runs-on: self-hosted-kvm
+    if: ${{ vars.KINETIX_QEMU_RUNNER == 'true' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify build tools
+        run: |
+          for t in live-build debootstrap xorriso squashfs-tools qemu-system-x86_64; do
+            command -v "$t" >/dev/null || { echo "Missing: $t" >&2; exit 1; }
+          done
+
+      - name: Build ISO
+        run: |
+          sudo ./scripts/build-iso.sh
+          ISO=$(ls -t live-image-*.hybrid.iso | head -n 1)
+          echo "ISO=$ISO" >> "$GITHUB_ENV"
+
+      - name: Boot ISO in QEMU and capture serial log
+        run: |
+          set -e
+          mkdir -p artifacts
+          cp /usr/share/OVMF/OVMF_CODE.fd artifacts/OVMF_CODE.fd
+          qemu-system-x86_64 \
+            -name kinetix-smoke \
+            -machine q35,accel=kvm \
+            -cpu host -smp 4 -m 4096 \
+            -drive if=pflash,format=raw,readonly=on,file=artifacts/OVMF_CODE.fd \
+            -cdrom "$ISO" \
+            -boot d \
+            -netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
+            -serial file:artifacts/serial.log \
+            -display none \
+            -pidfile artifacts/qemu.pid &
+          QEMU_PID=$!
+          for i in $(seq 1 30); do
+            if grep -qi 'sddm' artifacts/serial.log 2>/dev/null; then
+              echo "Login prompt reached after ~$((i*10))s."
+              break
+            fi
+            sleep 10
+          done
+          if ! grep -qi 'sddm' artifacts/serial.log; then
+            echo "::error::Boot did not reach a login prompt within 5 minutes."
+            kill "$QEMU_PID" 2>/dev/null || true
+            tail -n 100 artifacts/serial.log
+            exit 1
+          fi
+          kill "$QEMU_PID" 2>/dev/null || true
+          wait "$QEMU_PID" 2>/dev/null || true
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qemu-smoke-test
+          path: artifacts/

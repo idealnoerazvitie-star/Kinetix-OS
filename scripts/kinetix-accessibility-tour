@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Kinetix Accessibility Tour — interactive onboarding KWin script launcher.
+# Highlights the dock, application menu, and Control Centre on first login.
+set -Eeuo pipefail
+APP="Kinetix Accessibility Tour"
+usage() {
+  cat <<'EOF'
+Kinetix Accessibility Tour
+Usage:
+  kinetix-accessibility-tour start
+  kinetix-accessibility-tour disable
+  kinetix-accessibility-tour --help
+
+start: launches a kdialog-based tour that highlights:
+  1. The application menu (top-left)
+  2. The dock (bottom-center)
+  3. The virtual desktop pager (top-right)
+  4. Kinetix Control Centre (in the application menu)
+  5. The Welcome wizard (re-openable)
+
+disable: marks the tour as seen so it does not auto-launch on next login.
+EOF
+}
+
+state="$HOME/.config/kinetix/tour-done"
+
+tour_step() {
+  local title="$1" body="$2"
+  kdialog --title "$title" --msgbox "$body" 600 200
+}
+
+case "${1:-start}" in
+  start)
+    [[ -f "$state" ]] && { echo "Tour already completed. Run 'kinetix-accessibility-tour disable' to reset, or remove $state."; }
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    tour_step "Step 1 of 5 — Application menu" \
+      "The application menu is at the top-left of the screen. Click it to launch programs, search for files, and log out."
+    tour_step "Step 2 of 5 — Dock" \
+      "The dock at the bottom-center holds frequently-used applications. Right-click an icon to pin or unpin it."
+    tour_step "Step 3 of 5 — Virtual desktop pager" \
+      "The pager at the top-right shows your virtual desktops. Add more in System Settings → Workspace → Virtual Desktops."
+    tour_step "Step 4 of 5 — Kinetix Control Centre" \
+      "Open the application menu and search for 'Kinetix Control Centre'. It groups updates, network, Bluetooth, audio, security and bundles."
+    tour_step "Step 5 of 5 — Welcome wizard" \
+      "The Kinetix Welcome wizard re-opens from the application menu under 'Kinetix Welcome'. Use it for first-login personalization."
+    touch "$state"
+    kdialog --title "$APP" --msgbox "Tour complete. You can re-run it any time with 'kinetix-accessibility-tour start'."
+    ;;
+  disable) touch "$state"; echo "Tour marked as completed." ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

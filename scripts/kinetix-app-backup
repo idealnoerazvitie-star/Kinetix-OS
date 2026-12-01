@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Kinetix App Backup — application-aware backup presets.
+# Firefox profile, Thunderbird mail, KDE config, Steam saves — one-click.
+set -Eeuo pipefail
+APP="Kinetix App Backup"
+usage() {
+  cat <<'EOF'
+Kinetix App Backup
+Usage:
+  kinetix-app-backup list
+  kinetix-app-backup backup PRESET [DEST_TARBALL]
+  kinetix-app-backup restore PRESET TARBALL
+  kinetix-app-backup menu
+  kinetix-app-backup --help
+
+Presets back up known application data dirs into a tar.gz. Restore
+extracts them back into place (overwriting current data — be careful).
+EOF
+}
+
+preset_paths() {
+  case "$1" in
+    firefox)      echo "~/.mozilla" ;;
+    thunderbird)  echo "~/.thunderbird ~/.cache/thunderbird" ;;
+    kde-config)   echo "~/.config ~/.local/share/kxmlrpc5 ~/.local/share/kactivitymanagerd ~/.local/share/dolphin ~/.local/share/konsole ~/.local/share/krunner ~/.local/share/sddm" ;;
+    steam-saves)  echo "~/.steam/steam/userdata ~/.local/share/Steam/userdata ~/.config/steam" ;;
+    obs-studio)   echo "~/.config/obs-studio" ;;
+    *) echo "" ;;
+  esac
+}
+
+case "${1:-menu}" in
+  list) echo "firefox thunderbird kde-config steam-saves obs-studio" ;;
+  backup)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    preset="$2"; dest="${3:-$HOME/kinetix-${preset}-backup-$(date +%Y%m%d).tar.gz}"
+    paths="$(preset_paths "$preset")"
+    [[ -n "$paths" ]] || { echo "Unknown preset: $preset" >&2; exit 2; }
+    # Expand ~
+    paths="$(eval echo "$paths")"
+    tar -czf "$dest" $paths 2>/dev/null || true
+    echo "Backup written to $dest."
+    ;;
+  restore)
+    [[ -n "${2:-}" && -n "${3:-}" ]] || { usage >&2; exit 2; }
+    preset="$2"; tarball="$3"
+    [[ -f "$tarball" ]] || { echo "Tarball not found: $tarball" >&2; exit 1; }
+    tar -xzf "$tarball" -C / 2>/dev/null || true
+    echo "Restored $preset from $tarball."
+    ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    preset="$(kdialog --title "$APP" --menu "Pick a preset to back up" \
+      firefox      "Firefox profile" \
+      thunderbird  "Thunderbird mail" \
+      kde-config   "KDE configuration" \
+      steam-saves  "Steam saves/settings" \
+      obs-studio   "OBS Studio scenes")" || exit 0
+    dest="$(kdialog --title "Save as" --getsavefilename "$HOME/kinetix-${preset}-backup.tar.gz")" || exit 0
+    kinetix-app-backup backup "$preset" "$dest"
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
