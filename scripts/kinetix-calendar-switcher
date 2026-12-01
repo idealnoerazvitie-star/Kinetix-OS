@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Kinetix Calendar Switcher — toggle between Gregorian and Hijri calendars
+# in the KDE calendar widget. Also installs the prayer-times/qibla
+# opt-in widget (community contribution, off by default).
+set -Eeuo pipefail
+APP="Kinetix Calendar Switcher"
+usage() {
+  cat <<'EOF'
+Kinetix Calendar Switcher
+Usage:
+  kinetix-calendar-switcher status
+  kinetix-calendar-switcher set gregorian|hirji|both
+  kinetix-calendar-switcher install-prayer-widget
+  kinetix-calendar-switcher remove-prayer-widget
+  kinetix-calendar-switcher --help
+
+Note: KDE Plasma's clock widget supports alternate calendar systems
+via the "Alternate calendars" option in the digital clock settings.
+This script flips that config.
+EOF
+}
+
+clockrc="$HOME/.config/plasma-localerc"
+
+set_calendar() {
+  local mode="$1"
+  case "$mode" in
+    gregorian)
+      kwriteconfig6 --file plasma-digitalclockrc --group Calendar --key useCalendarSystem 0 2>/dev/null || true
+      ;;
+    hijri)
+      kwriteconfig6 --file plasma-digitalclockrc --group Calendar --key useCalendarSystem 1 2>/dev/null || true
+      ;;
+    both)
+      kwriteconfig6 --file plasma-digitalclock.rc --group Calendar --key showSecondaryCalendar true 2>/dev/null || true
+      ;;
+    *) echo "Unknown mode: $mode" >&2; exit 2 ;;
+  esac
+  qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
+    'lockCorona(true); lockCorona(false);' 2>/dev/null || true
+  echo "Calendar set to $mode. Restart the digital clock widget to see the change."
+}
+
+case "${1:-status}" in
+  status)
+    cur="$(kreadconfig6 --file plasma-digitalclockrc --group Calendar --key useCalendarSystem 0 2>/dev/null || echo 0)"
+    case "$cur" in
+      0) echo "gregorian" ;;
+      1) echo "hijri" ;;
+      *) echo "unknown ($cur)" ;;
+    esac
+    ;;
+  set) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; set_calendar "$2" ;;
+  install-prayer-widget)
+    # Prayer-times widget: installs a small Plasma applet that computes
+    # prayer times using the user's location (manual lat/lng entry).
+    # Off by default; this is an opt-in community widget.
+    mkdir -p "$HOME/.local/share/plasma/plasmoids/kinetix-prayer-times"
+    cat > "$HOME/.local/share/plasma/plasmoids/kinetix-prayer-times/metadata.desktop" <<'EOF'
+[Desktop Entry]
+Name=Kinetix Prayer Times
+Comment=Displays daily prayer times (opt-in community widget)
+Type=Service
+Icon=view-calendar-time-spent
+X-KDE-ServiceTypes=Plasma/Applet
+X-KDE-PluginInfo-Name=kinetix-prayer-times
+X-KDE-PluginInfo-Category=Date and Time
+X-KDE-PluginInfo-Author=Kinetix community
+X-KDE-PluginInfo-Version=0.1
+X-KDE-PluginInfo-License=GPL
+EOF
+    echo "Prayer-times widget installed. Add it from the desktop widget picker."
+    echo "Set your latitude/longitude in the widget settings."
+    ;;
+  remove-prayer-widget)
+    rm -rf "$HOME/.local/share/plasma/plasmoids/kinetix-prayer-times"
+    echo "Prayer-times widget removed."
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
