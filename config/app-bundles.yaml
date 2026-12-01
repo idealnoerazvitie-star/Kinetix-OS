@@ -55,3 +55,64 @@ bundles:
     license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks."
     packages: [timeshift, bleachbit, gparted, htop, fastfetch, p7zip-full, rsync, synaptic, cpu-x, hardinfo, baobab, gufw]
     flatpak: [com.github.tchx84.Flatseal]
+  # --- New bundles added in the major-expansion review ---
+  privacy-anon:
+    description: "Tor, anonymous file sharing, metadata removal and privacy tooling"
+    license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks. Tor Browser is provided upstream; do not attempt to package it via APT."
+    packages: [onionshare, mat2, tor, torsocks, macchanger, secure-delete, gnupg2, paperkey, seahorse, kleopatra]
+    flatpak: [org.torproject.torbrowser, org.onionshare.OnionShare, com.github.unrud.RemoteViewer]
+  vpn:
+    description: "WireGuard, OpenVPN and mesh VPN clients with split-tunnel helper"
+    license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks."
+    packages: [wireguard, wireguard-tools, openvpn, openvpn-systemd-resolved, easy-rsa, network-manager-openvpn, network-manager-wireguard, resolvconf]
+    flatpak: [com.mullvad.MullvadBrowser, org.pulsedrive.MullvadVPN]
+  iot-home:
+    description: "Home automation, MQTT, Zigbee and node-based automation flows"
+    license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks. Home Assistant is shipped as a container; configure carefully."
+    packages: [mosquitto, mosquitto-clients, nodejs, npm, zigbee2mqtt, homeassistant, python3-paho-mqtt, redis-server, mariadb-server]
+    flatpak: []
+  3d-printing:
+    description: "Slicers, printer host software and mesh repair for 3D printing"
+    license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks."
+    packages: [prusa-slicer, cura, openscad, freecad, meshlab, openscad, pronterface, python3-serial]
+    flatpak: [com.prusa3d.PrusaSlicer, eu.ultimaker.cura, org.freecadweb.FreeCAD, io.github.zoneminder.mesonbuild.meshlab]
+  cnc-laser:
+    description: "G-code senders, laser controllers and CNC toolpaths for makers"
+    license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks."
+    packages: [bcnc, lasergrbl, universal-gcode-sender, candle, python3-serial, libopencv-dev]
+    flatpak: []
+  sdr:
+    description: "Software-defined radio tools, decoders and signal analysis"
+    license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks. SDR hardware is required; verify device compatibility before buying."
+    packages: [gnuradio, gqrx-sdr, rtl-sdr, hackrf, airspy, soapy-sdr-tools, python3-rtlsdr, cubic-sdr]
+    flatpak: []
+  music-production:
+    description: "DAWs, synthesizers, drum machines and JACK/PipeWire bridging"
+    license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks."
+    packages: [carla, zynaddsubfx, helm-lv2, drumkv1, samplv1, hydrogen, non-daw-non-mixer, qtractor, rosegarden, amsynth, surge-xt, lsp-plugins, calf-plugins, guitarix, jack-tools, patchage, a2jmidid]
+    flatpak: [org.zrythm.Zrythm]
+  local-ai:
+    description: "Local LLMs, image generation and transcription (CPU/CUDA/ROCm auto-detect)"
+    license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks. Models are downloaded separately by the user; verify licence of each model."
+    packages: [ollama, python3-transformers, python3-torch, python3-accelerate, python3-diffusers, python3-onnxruntime, ffmpeg, espeak-ng]
+    flatpak: [io.github.zack.Rampart, com.github.gpt4all.gpt4all, org.stablediffusionwebui.automatic1111]
+  kids-education:
+    description: "Learning games and tools for younger users"
+    license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks."
+    packages: [gcompris-qt, klettres, kalzium, marble, tuxpaint, tuxmath, tuxtype, childsplay, ktouch, ktouch, parley, kgeography]
+    flatpak: [net.xm1math.TuxMath, org.tuxpaint.Tuxpaint]
+  enterprise-mdm:
+    description: "FreeIPA client, MDM enrollment, osquery fleet and kiosk policy"
+    license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks. Verify with your directory administrator before joining a domain."
+    packages: [freeipa-client, sssd, sssd-tools, realmd, oddjob, oddjob-mkhomedir, adcli, osquery, policykit-1, polkitd, fleetctl, libpam-krb5]
+    flatpak: []
+  fonts-i18n:
+    description: "Multi-language fonts, IMEs and locale packs for global users"
+    license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks."
+    packages: [fonts-noto, fonts-noto-cjk, fonts-noto-cjk-extra, fonts-noto-color-emoji, fonts-noto-ui-core, fonts-noto-mono, fonts-noto-core, fonts-arabeyes, fonts-noto-unhinted, fonts-hosny-amiri, fonts-noto-extra, fonts-open-dyslexic, fonts-firacode, fonts-fira-sans, fonts-fira-mono, fcitx5, fcitx5-config-qt, fcitx5-frontend-qt5, fcitx5-frontend-gtk3, fcitx5-chinese-addons, fcitx5-mozc, fcitx5-table, fcitx5-table-extra, ibus, ibus-mozc, ibus-table, locales-all]
+    flatpak: [com.github.fcitx5-android.fcitx5-android]
+  cloud-sync:
+    description: "rclone presets for major cloud providers with a Dolphin mount wizard"
+    license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks."
+    packages: [rclone, restic, rsync, fuse3, rclone-browser, cryptsetup, gocryptfs, gocryptfs-xdg, borgbackup, borgmatic]
+    flatpak: [org.rclone.Rclone]
