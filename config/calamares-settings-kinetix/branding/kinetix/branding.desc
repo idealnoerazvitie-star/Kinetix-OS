@@ -1,0 +1,29 @@
+# Kinetix branding descriptor for Calamares.
+# Place at /etc/calamares/branding/kinetix/branding.desc
+
+componentName: kinetix
+
+welcomeStyleCalamares: true
+
+strings:
+  productName:         Kinetix OS
+  shortProductName:    Kinetix
+  version:             0.1 (Trixie)
+  shortVersion:        0.1
+  slogan:              A Debian-based KDE desktop distribution
+  description:         Kinetix OS is an early Debian Trixie-based Linux distribution for amd64 computers with the KDE Plasma desktop.
+  welcomeMessage:      Welcome to the Kinetix OS installer. Review each step carefully and back up your data before continuing.
+
+images:
+  productLogo:         logo.png
+  productIcon:         logo.png
+  productWelcome:      welcome.png
+
+slideshow:               slideshow
+slideshowAPI:            1
+
+style:
+  sidebarBackground:    "#0e1a2b"
+  sidebarText:          "#e8eef7"
+  sidebarTextSelect:    "#5fa8ff"
+  sidebarTextHighlight: "#1d3a5c"
