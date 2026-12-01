@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Kinetix Hotspot Wizard — create a Wi-Fi hotspot and emit a QR code for
+# phone pairing. Requires NetworkManager (nmcli) and qrencode.
+set -Eeuo pipefail
+APP="Kinetix Hotspot Wizard"
+usage() {
+  cat <<'EOF'
+Kinetix Hotspot Wizard
+Usage:
+  kinetix-hotspot-wizard start SSID [PASSWORD] [IFACE]
+  kinetix-hotspot-wizard stop [IFACE]
+  kinetix-hotspot-wizard qr SSID PASSWORD
+  kinetix-hotspot-wizard menu
+  kinetix-hotspot-wizard --help
+
+start: creates and activates an nm-shared hotspot. If PASSWORD is omitted,
+       an open hotspot is created. IFACE defaults to the first Wi-Fi device.
+qr:    prints a QR code to the terminal (and saves a PNG) encoding the
+       Wi-Fi network so phones can scan to join.
+EOF
+}
+
+wifi_iface() {
+  nmcli -t -f DEVICE,TYPE device status 2>/dev/null | awk -F: '$2=="wifi"{print $1; exit}'
+}
+
+start_hotspot() {
+  local ssid="$1" pass="${2:-}" iface="${3:-$(wifi_iface)}"
+  [[ -n "$iface" ]] || { echo "No Wi-Fi device found." >&2; exit 1; }
+  if [[ -n "$pass" ]]; then
+    nmcli device wifi hotspot ifname "$iface" ssid "$ssid" password "$pass"
+  else
+    nmcli device wifi hotspot ifname "$iface" ssid "$ssid"
+  fi
+  echo "Hotspot '$ssid' started on $iface."
+}
+
+qr_code() {
+  local ssid="$1" pass="$2" png="$HOME/kinetix-hotspot-$ssid.png"
+  command -v qrencode >/dev/null 2>&1 || { echo "qrencode required." >&2; exit 1; }
+  # Wi-Fi QR format: WIFI:S:<ssid>;T:WPA;P:<pass>;;
+  if [[ -n "$pass" ]]; then
+    payload="WIFI:S:${ssid};T:WPA;P:${pass};;"
+  else
+    payload="WIFI:S:${ssid};T:nopass;;"
+  fi
+  qrencode -t ANSIUTF8 "$payload" || qrencode -t UTF8 "$payload"
+  qrencode -o "$png" "$payload"
+  echo "QR saved to $png."
+}
+
+case "${1:-menu}" in
+  start)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    start_hotspot "$2" "${3:-}" "${4:-}"
+    ;;
+  stop)
+    iface="${2:-$(wifi_iface)}"
+    nmcli device disconnect "$iface" 2>/dev/null || true
+    echo "Hotspot stopped on $iface."
+    ;;
+  qr)
+    [[ -n "${2:-}" && -n "${3:-}" ]] || { usage >&2; exit 2; }
+    qr_code "$2" "$3"
+    ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    ssid="$(kdialog --title "Hotspot SSID" --inputbox "Network name:" "Kinetix")" || exit 0
+    pass="$(kdialog --title "Password (leave empty for open)" --password "Password:")" || exit 0
+    start_hotspot "$ssid" "$pass"
+    qr_code "$ssid" "$pass" > /tmp/kinetix-hotspot-qr.txt 2>&1
+    kdialog --title "$APP" --textbox /tmp/kinetix-hotspot-qr.txt 500 400
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

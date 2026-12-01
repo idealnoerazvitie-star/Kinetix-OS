@@ -1,70 +1,44 @@
 #!/usr/bin/env bash
-# Kinetix MDNS Browser — discover AirPlay/Chromecast/Samba/SSH services
-# on the LAN via avahi-browse.
+# Kinetix mDNS Browser — discover AirPlay/Chromecast/Samba/SSH services on
+# the LAN via avahi-browse. Outputs a Plasma-friendly list.
 set -Eeuo pipefail
-APP="Kinetix MDNS Browser"
+APP="Kinetix mDNS Browser"
 usage() {
   cat <<'EOF'
-Kinetix MDNS Browser
+Kinetix mDNS Browser
 Usage:
-  kinetix-mdns-browser list [SERVICE_TYPE]
-  kinetix-mdns-browser resolve SERVICE_TYPE
-  kinetix-mdns-browser menu
+  kinetix-mdns-browser all
+  kinetix-mdns-browser ssh|smb|airplay|chromecast|printer
+  kinetix-mdns-browser gui
   kinetix-mdns-browser --help
 
-Default service types scanned:
-  _airplay._tcp        Apple AirPlay
-  _googlecast._tcp     Chromecast
-  _smb._tcp            Samba shares
-  _ssh._tcp            SSH hosts
-  _ipp._tcp            Printers
-  _raop._tcp           AirPlay audio
-  _http._tcp           HTTP services
-  _workstation._tcp    Other workstations
-
-Requires avahi-daemon and avahi-utils.
+Requires avahi-utils (avahi-browse).
 EOF
 }
 
-types="_airplay._tcp _googlecast._tcp _smb._tcp _ssh._tcp _ipp._tcp _raop._tcp _http._tcp _workstation._tcp"
+require_avahi() { command -v avahi-browse >/dev/null 2>&1 || { echo "avahi-utils required. Install: sudo apt install avahi-utils" >&2; exit 1; }; }
 
-list() {
-  command -v avahi-browse >/dev/null 2>&1 || { echo "avahi-utils required. sudo apt install avahi-utils" >&2; exit 1; }
-  local t="${1:-all}"
-  if [[ "$t" == "all" ]]; then
-    for s in $types; do
-      echo "== $s =="
-      avahi-browse -rt "$s" 2>/dev/null | grep -E '^[+;]' | head -n 10
-      echo
-    done
-  else
-    avahi-browse -rt "$t" 2>/dev/null | grep -E '^[+;]' | head -n 30
-  fi
+browse() {
+  local filter="${1:-all}"
+  require_avahi
+  case "$filter" in
+    all)        avahi-browse -art 2>/dev/null | grep -E '=' | head -n 60 ;;
+    ssh)        avahi-browse -art 2>/dev/null | grep -i '_ssh\._tcp' ;;
+    smb)        avahi-browse -art 2>/dev/null | grep -i '_smb\._tcp' ;;
+    airplay)    avahi-browse -art 2>/dev/null | grep -i '_airplay\._tcp' ;;
+    chromecast) avahi-browse -art 2>/dev/null | grep -i '_googlecast\._tcp' ;;
+    printer)    avahi-browse -art 2>/dev/null | grep -i '_printer\._tcp\|_ipp\._tcp' ;;
+    *) echo "Unknown filter: $filter" >&2; exit 2 ;;
+  esac
 }
 
-case "${1:-menu}" in
-  list) list "${2:-all}" ;;
-  resolve)
-    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
-    command -v avahi-browse >/dev/null 2>&1 || { echo "avahi-utils required." >&2; exit 1; }
-    avahi-browse -rt "$2" 2>/dev/null
-    ;;
-  menu)
+case "${1:-all}" in
+  all|ssh|smb|airplay|chromecast|printer) browse "$1" ;;
+  gui)
     command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
-    choice="$(kdialog --title "$APP" --menu "Pick a service type" \
-      all "_airplay._tcp _googlecast._tcp _smb._tcp _ssh._tcp _ipp._tcp _raop._tcp _http._tcp _workstation._tcp" \
-      _airplay._tcp "AirPlay receivers" \
-      _googlecast._tcp "Chromecast devices" \
-      _smb._tcp "Samba file shares" \
-      _ssh._tcp "SSH hosts" \
-      _ipp._tcp "Network printers" \
-      _raop._tcp "AirPlay audio" \
-      _http._tcp "HTTP services" \
-      _workstation._tcp "Other workstations")" || exit 0
-    out="$(mktemp)"
-    list "$choice" > "$out" 2>&1
-    kdialog --title "$APP — $choice" --textbox "$out" 700 500
-    rm -f "$out"
+    tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+    browse all > "$tmp"
+    kdialog --title "$APP" --textbox "$tmp" 800 500
     ;;
   --help|-h) usage ;;
   *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;

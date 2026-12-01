@@ -1,90 +1,69 @@
 #!/usr/bin/env bash
-# Kinetix Remote Desktop — unified wizard for KDE Connect, xrdp, Wayvnc,
-# Sunshine/Moonlight in one config UI.
+# Kinetix Remote Desktop Wizard — unified config UI for KDE Connect, xrdp,
+# Wayvnc, and Sunshine/Moonlight. Does not auto-start services; the user
+# enables the one they want.
 set -Eeuo pipefail
-APP="Kinetix Remote Desktop"
+APP="Kinetix Remote Desktop Wizard"
 usage() {
   cat <<'EOF'
-Kinetix Remote Desktop
+Kinetix Remote Desktop Wizard
 Usage:
   kinetix-remote-desktop status
-  kinetix-remote-desktop enable kdeconnect|xrdp|wayvnc|sunshine
-  kinetix-remote-desktop disable kdeconnect|xrdp|wayvnc|sunshine
+  kinetix-remote-desktop enable kde-connect|xrdp|wayvnc|sunshine
+  kinetix-remote-desktop disable kde-connect|xrdp|wayvnc|sunshine
   kinetix-remote-desktop menu
   kinetix-remote-desktop --help
 
-Enables/disables remote-access services. Does not punch firewall holes
-automatically — pair with kinetix-firewall-profiles.
+kde-connect: enables kdeconnectd (paired via the KDE Connect indicator)
+xrdp:       enables xrdp service (RDP access on port 3389)
+wayvnc:     enables a wayvnc session on the current Wayland display
+sunshine:   enables Sunshine game-streaming host (pair via Moonlight client)
 EOF
 }
 
-status() {
-  echo "== KDE Connect =="
-  systemctl --user is-active kdeconnectd.service 2>&1 || echo "not running (user service)"
-  echo
-  echo "== xrdp (X11 RDP) =="
-  systemctl is-active xrdp 2>&1 || echo "not installed/active"
-  echo
-  echo "== Wayvnc (Wayland VNC) =="
-  systemctl --user is-active wayvnc.service 2>&1 || echo "not running (user service)"
-  echo
-  echo "== Sunshine (game streaming host) =="
-  systemctl --user is-active sunshine.service 2>&1 || echo "not running (user service)"
-}
-
-enable_svc() {
-  case "$1" in
-    kdeconnect)
-      systemctl --user enable --now kdeconnectd.service 2>/dev/null || true
-      # Also expose on the network via the kdeconnect firewall helper.
-      echo "KDE Connect enabled. Open KDE Connect Settings to pair a device."
-      ;;
-    xrdp)
-      command -v xrdp >/dev/null 2>&1 || { echo "xrdp not installed. sudo apt install xrdp" >&2; exit 1; }
-      sudo systemctl enable --now xrdp
-      echo "xrdp enabled. Connect with any RDP client to this host's IP."
-      ;;
-    wayvnc)
-      command -v wayvnc >/dev/null 2>&1 || { echo "wayvnc not installed. sudo apt install wayvnc" >&2; exit 1; }
-      systemctl --user enable --now wayvnc.service 2>/dev/null || wayvnc 0.0.0.0 5900 &
-      echo "Wayvnc enabled on :5900."
-      ;;
-    sunshine)
-      command -v sunshine >/dev/null 2>&1 || { echo "sunshine not installed. See https://github.com/LizardByte/Sunshine" >&2; exit 1; }
-      systemctl --user enable --now sunshine.service 2>/dev/null || sunshine &
-      echo "Sunshine enabled. Open https://localhost:47990 to pair a Moonlight client."
-      ;;
-    *) echo "Unknown service: $1" >&2; exit 2 ;;
-  esac
-}
-
-disable_svc() {
-  case "$1" in
-    kdeconnect) systemctl --user disable --now kdeconnectd.service 2>/dev/null || true ;;
-    xrdp)       sudo systemctl disable --now xrdp 2>/dev/null || true ;;
-    wayvnc)     systemctl --user disable --now wayvnc.service 2>/dev/null || pkill wayvnc 2>/dev/null || true ;;
-    sunshine)   systemctl --user disable --now sunshine.service 2>/dev/null || pkill sunshine 2>/dev/null || true ;;
-    *) echo "Unknown service: $1" >&2; exit 2 ;;
-  esac
-  echo "Disabled $1."
-}
-
-case "${1:-menu}" in
-  status) status ;;
-  enable) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; enable_svc "$2" ;;
-  disable) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; disable_svc "$2" ;;
+case "${1:-status}" in
+  status)
+    for svc in kdeconnectd xrdp wayvnc sunshine; do
+      state="$(systemctl is-active "$svc" 2>/dev/null || echo inactive)"
+      echo "$svc: $state"
+    done
+    ;;
+  enable)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    case "$2" in
+      kde-connect) systemctl --user enable --now kdeconnectd 2>/dev/null || systemctl enable --now kdeconnect 2>/dev/null || true ;;
+      xrdp) sudo systemctl enable --now xrdp 2>/dev/null || { echo "xrdp not installed." >&2; exit 1; } ;;
+      wayvnc)
+        command -v wayvnc >/dev/null 2>&1 || { echo "wayvnc not installed." >&2; exit 1; }
+        # Start a user-level wayvnc on the current display.
+        WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}" wayvnc 0.0.0.0 5900 &
+        echo "wayvnc started on :5900"
+        ;;
+      sunshine) systemctl --user enable --now sunshine 2>/dev/null || { echo "sunshine not installed." >&2; exit 1; } ;;
+      *) echo "Unknown: $2" >&2; exit 2 ;;
+    esac
+    echo "$2 enabled."
+    ;;
+  disable)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    case "$2" in
+      kde-connect) systemctl --user disable --now kdeconnectd 2>/dev/null || systemctl disable --now kdeconnect 2>/dev/null || true ;;
+      xrdp) sudo systemctl disable --now xrdp 2>/dev/null || true ;;
+      wayvnc) pkill -x wayvnc 2>/dev/null || true ;;
+      sunshine) systemctl --user disable --now sunshine 2>/dev/null || true ;;
+      *) echo "Unknown: $2" >&2; exit 2 ;;
+    esac
+    echo "$2 disabled."
+    ;;
   menu)
     command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
-    choice="$(kdialog --title "$APP" --menu "Remote Desktop" \
-      kdeconnect "KDE Connect (Android/iOS/Linux phone pairing)" \
-      xrdp       "xrdp (RDP server for X11)" \
-      wayvnc     "Wayvnc (VNC server for Wayland)" \
+    choice="$(kdialog --title "$APP" --menu "Remote desktop service" \
+      kde-connect "KDE Connect (phone pairing, file share)" \
+      xrdp       "xRDP (RDP access on port 3389)" \
+      wayvnc     "WayVNC (VNC on current Wayland display)" \
       sunshine   "Sunshine (game streaming host for Moonlight)")" || exit 0
-    action="$(kdialog --title "$choice" --menu "Action" enable Enable disable Disable)" || exit 0
-    case "$action" in
-      enable) enable_svc "$choice" ;;
-      disable) disable_svc "$choice" ;;
-    esac
+    act="$(kdialog --title "$choice" --menu "Action" enable Enable disable Disable)" || exit 0
+    kinetix-remote-desktop "$act" "$choice"
     ;;
   --help|-h) usage ;;
   *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
