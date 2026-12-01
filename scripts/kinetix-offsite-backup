@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
 # Kinetix Off-site Backup — guided restic + rclone setup to B2/S3/Backblaze.
-# Creates an encrypted, deduplicated, scheduled backup. Does not run
-# backups automatically until the user enables the systemd timer.
 set -Eeuo pipefail
 APP="Kinetix Off-site Backup"
 usage() {
@@ -17,6 +15,9 @@ Usage:
 
 REPO_PATH can be a local path or an rclone remote (e.g. b2:my-bucket/kinetix).
 Requires restic and rclone installed.
+
+For scheduled backups, create /etc/kinetix/restic.password (owner root, mode 600)
+containing your repo password before enabling the timer.
 EOF
 }
 
@@ -67,6 +68,7 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 EOF
+        # Quote $repo and $src in ExecStart so paths with spaces work.
         sudo tee "${unit%.timer}.service" >/dev/null <<EOF
 [Unit]
 Description=Kinetix Off-site Backup
@@ -74,9 +76,12 @@ Description=Kinetix Off-site Backup
 [Service]
 Type=oneshot
 Environment=RESTIC_PASSWORD_FILE=/etc/kinetix/restic.password
-ExecStart=/usr/bin/restic -r $repo backup $src
+ExecStart=/usr/bin/restic -r "$repo" backup "$src"
 User=root
 EOF
+        if [[ ! -f /etc/kinetix/restic.password ]]; then
+          echo "WARNING: /etc/kinetix/restic.password not found. Create it (mode 600, owner root) before the timer fires."
+        fi
         sudo systemctl daemon-reload
         sudo systemctl enable --now "kinetix-offsite-backup.timer"
         echo "Scheduled $sched off-site backup of $src to $repo."

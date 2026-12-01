@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Kinetix Btrfs Restore — Dolphin-integrated "Restore previous version"
-# helper using btrfs-assistant / snapper.
+# helper using snapper snapshots.
 set -Eeuo pipefail
 APP="Kinetix Btrfs Restore"
 usage() {
@@ -12,9 +12,8 @@ Usage:
   kinetix-btrfs-restore menu
   kinetix-btrfs-restore --help
 
-Requires btrfs-progs and (optionally) snapper or btrfs-assistant.
-Lists snapper snapshots that contain PATH and restores a previous
-version to TARGET (default: ~/restored).
+Requires btrfs-progs and snapper. Lists snapper snapshots that contain
+PATH and restores a previous version to TARGET (default: ~/restored).
 EOF
 }
 
@@ -23,8 +22,6 @@ case "${1:-menu}" in
     [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
     command -v snapper >/dev/null 2>&1 || { echo "snapper required." >&2; exit 1; }
     path="$(readlink -f "$2")"
-    subvol="$(findmnt -n -o SOURCE "$path" 2>/dev/null || echo /)"
-    # Find snapshots that contain this path.
     for snap in /mnt/btrfs/.snapshots/* /home/.snapshots/* /.snapshots/*; do
       [[ -d "$snap/snapshot" ]] || continue
       if [[ -e "$snap/snapshot$path" ]]; then
