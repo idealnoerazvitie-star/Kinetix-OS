@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Kinetix Copilot — local LLM KRunner/Plasma helper.
+# Wraps ollama for command explain, file summarize, and shell completion.
+# Designed to be invoked from a KRunner plugin or shortcut.
+set -Eeuo pipefail
+usage() {
+  cat <<'EOF'
+Kinetix Copilot (local LLM)
+Usage:
+  kinetix-copilot explain "COMMAND"
+  kinetix-copilot summarize FILE
+  kinetix-copilot complete "PROMPT"
+  kinetix-copilot ask "QUESTION"
+  kinetix-copilot --help
+
+Requires ollama and a pulled model (default: llama3.1:8b).
+Set KINETIX_COPILOT_MODEL to override.
+EOF
+}
+
+MODEL="${KINETIX_COPILOT_MODEL:-llama3.1:8b}"
+
+require_ollama() {
+  command -v ollama >/dev/null 2>&1 || { echo "ollama not installed." >&2; exit 1; }
+  systemctl is-active ollama >/dev/null 2>&1 || sudo systemctl start ollama 2>/dev/null || true
+}
+
+case "${1:---help}" in
+  explain)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    require_ollama
+    ollama run "$MODEL" "Briefly explain what this shell command does, in plain language, including any risks: $2"
+    ;;
+  summarize)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    require_ollama
+    text="$(head -c 8000 "$2" 2>/dev/null || echo "(could not read file)")"
+    ollama run "$MODEL" "Summarize this file in 5 bullet points: $text"
+    ;;
+  complete)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    require_ollama
+    ollama run "$MODEL" "Complete this shell command (output only the completion, no explanation): $2"
+    ;;
+  ask)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    require_ollama
+    ollama run "$MODEL" "$2"
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
