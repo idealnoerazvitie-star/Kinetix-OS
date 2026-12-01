@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Kinetix Off-site Backup — guided restic + rclone setup to B2/S3/Backblaze.
+# Creates an encrypted, deduplicated, scheduled backup. Does not run
+# backups automatically until the user enables the systemd timer.
+set -Eeuo pipefail
+APP="Kinetix Off-site Backup"
+usage() {
+  cat <<'EOF'
+Kinetix Off-site Backup
+Usage:
+  kinetix-offsite-backup init REPO_PATH
+  kinetix-offsite-backup backup REPO_PATH PATH_TO_BACKUP
+  kinetix-offsite-backup restore REPO_PATH SNAPSHOT_ID TARGET_DIR
+  kinetix-offsite-backup list REPO_PATH
+  kinetix-offsite-backup schedule REPO_PATH PATH_TO_BACKUP daily|weekly|off
+  kinetix-offsite-backup --help
+
+REPO_PATH can be a local path or an rclone remote (e.g. b2:my-bucket/kinetix).
+Requires restic and rclone installed.
+EOF
+}
+
+require_restic() { command -v restic >/dev/null 2>&1 || { echo "restic required." >&2; exit 1; }; }
+
+case "${1:---help}" in
+  init)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    require_restic
+    if [[ -z "${RESTIC_PASSWORD:-}" ]]; then
+      read -rsp "Repository password: " pw; echo
+      export RESTIC_PASSWORD="$pw"
+    fi
+    restic init --repo "$2"
+    echo "Initialized restic repo at $2."
+    ;;
+  backup)
+    [[ -n "${2:-}" && -n "${3:-}" ]] || { usage >&2; exit 2; }
+    require_restic
+    restic -r "$2" backup "$3"
+    ;;
+  restore)
+    [[ -n "${2:-}" && -n "${3:-}" && -n "${4:-}" ]] || { usage >&2; exit 2; }
+    require_restic
+    restic -r "$2" restore "$3" --target "$4"
+    ;;
+  list)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    require_restic
+    restic -r "$2" snapshots
+    ;;
+  schedule)
+    [[ -n "${2:-}" && -n "${3:-}" && -n "${4:-}" ]] || { usage >&2; exit 2; }
+    repo="$2"; src="$3"; sched="$4"
+    unit="/etc/systemd/system/kinetix-offsite-backup.timer"
+    case "$sched" in
+      daily|weekly)
+        period=$([[ "$sched" == daily ]] && echo "24h" || echo "7d")
+        sudo tee "$unit" >/dev/null <<EOF
+[Unit]
+Description=Kinetix Off-site Backup ($sched)
+
+[Timer]
+OnBootSec=15min
+OnUnitActiveSec=$period
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+        sudo tee "${unit%.timer}.service" >/dev/null <<EOF
+[Unit]
+Description=Kinetix Off-site Backup
+
+[Service]
+Type=oneshot
+Environment=RESTIC_PASSWORD_FILE=/etc/kinetix/restic.password
+ExecStart=/usr/bin/restic -r $repo backup $src
+User=root
+EOF
+        sudo systemctl daemon-reload
+        sudo systemctl enable --now "kinetix-offsite-backup.timer"
+        echo "Scheduled $sched off-site backup of $src to $repo."
+        ;;
+      off)
+        sudo systemctl disable --now "kinetix-offsite-backup.timer" 2>/dev/null || true
+        sudo rm -f "$unit" "${unit%.timer}.service"
+        sudo systemctl daemon-reload
+        echo "Disabled off-site backup timer."
+        ;;
+      *) echo "Unknown schedule: $sched" >&2; exit 2 ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
