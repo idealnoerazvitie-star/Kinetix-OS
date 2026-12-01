@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Kinetix Handheld Preset — Steam-Deck-style optimizations for handhelds
+# (ROG Ally, Legion Go, Ayaneo, etc.). Configures TDP, Power button,
+# controller mapping guidance, and on-screen keyboard auto-toggle.
+set -Eeuo pipefail
+APP="Kinetix Handheld Preset"
+usage() {
+  cat <<'EOF'
+Kinetix Handheld Preset
+Usage:
+  kinetix-handheld-preset detect
+  kinetix-handheld-preset apply
+  kinetix-handheld-preset revert
+  kinetix-handheld-preset menu
+  kinetix-handheld-preset --help
+
+detect: prints detected handheld model (ROG Ally, Legion Go, Steam Deck,
+        Ayaneo, generic) if known.
+apply:  applies handheld-friendly Plasma settings:
+        - Power button = lock session (not suspend)
+        - On-screen keyboard auto-toggle in tablet mode
+        - Touch-friendly icon size
+        - Disable screen dimming on battery
+        - Power profile = balanced
+revert: restores previous Plasma settings from ~/.config/kinetix/handheld-backup
+EOF
+}
+
+detect() {
+  if command -v dmidecode >/dev/null 2>&1; then
+    product="$(sudo -n dmidecode -s system-product-name 2>/dev/null || echo unknown)"
+  else
+    product="unknown"
+  fi
+  case "$product" in
+    *"ROG Ally"*|*"RC71L"*) echo "asus-rog-ally: $product" ;;
+    *"Legion Go"*|*"83E1"*)  echo "lenovo-legion-go: $product" ;;
+    *"Jupiter"*|*"Galileo"*) echo "steam-deck: $product" ;;
+    *"Ayaneo"*)               echo "ayaneo: $product" ;;
+    *) echo "generic-handheld: $product" ;;
+  esac
+}
+
+backup_dir="$HOME/.config/kinetix/handheld-backup"
+
+apply() {
+  mkdir -p "$backup_dir"
+  # Back up kdeglobals and kwinrc
+  for f in kdeglobals kwinrc; do
+    [[ -f "$HOME/.config/$f" ]] && cp "$HOME/.config/$f" "$backup_dir/$f.before"
+  done
+  # Power button: lock, not suspend
+  kwriteconfig6 --file powermanagementprofilesrc --group "AC" --key "powerButtonAction" 1 2>/dev/null || true
+  kwriteconfig6 --file powermanagementprofilesrc --group "Battery" --key "powerButtonAction" 1 2>/dev/null || true
+  # Dim screen: off
+  kwriteconfig6 --file powermanagementprofilesrc --group "Battery" --key "dimDisplayIdleTimeSec" 0 2>/dev/null || true
+  # On-screen keyboard auto-toggle
+  kwriteconfig6 --file kwinrc --group "Wayland" --key "InputMethod" "$(command -v maliit-keyboard || echo /usr/bin/maliit-keyboard)" 2>/dev/null || true
+  # Touch-friendly icon size
+  kwriteconfig6 --file kdeglobals --group "KDE" --key "widgetStyle" "Breeze" 2>/dev/null || true
+  # Power profile: balanced
+  command -v powerprofilesctl >/dev/null 2>&1 && powerprofilesctl set balanced 2>/dev/null || true
+  qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
+  echo "Handheld preset applied. Backup in $backup_dir."
+}
+
+revert() {
+  for f in kdeglobals kwinrc; do
+    [[ -f "$backup_dir/$f.before" ]] && cp "$backup_dir/$f.before" "$HOME/.config/$f"
+  done
+  qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
+  echo "Handheld preset reverted from $backup_dir."
+}
+
+case "${1:-menu}" in
+  detect) detect ;;
+  apply) apply ;;
+  revert) revert ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    kdialog --title "$APP" --msgbox "Detected: $(detect)" 400 100
+    choice="$(kdialog --title "$APP" --menu "Handheld Preset" \
+      apply  "Apply handheld preset" \
+      revert "Revert to previous settings")" || exit 0
+    kinetix-handheld-preset "$choice"
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

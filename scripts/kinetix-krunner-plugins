@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Kinetix KRunner Plugins — install/uninstall KRunner plugin shortcuts
+# that wrap kinetix-* scripts (bundle search, snapshot restore, update).
+set -Eeuo pipefail
+APP="Kinetix KRunner Plugins"
+usage() {
+  cat <<'EOF'
+Kinetix KRunner Plugins
+Usage:
+  kinetix-krunner-plugins install [PLUGIN]
+  kinetix-krunner-plugins remove  [PLUGIN]
+  kinetix-krunner-plugins list
+  kinetix-krunner-plugins --help
+
+Plugins:
+  bundle     — 'kinetix bundle <name>' triggers bundle install preview
+  snapshot   — 'kinetix snapshot restore <name>' opens Timeshift restore
+  update     — 'kinetix update' runs APT update+upgrade
+  help       — 'kinetix help <topic>' opens kinetix-help for that topic
+
+Installs plugin files under ~/.local/share/krunner/sources/kinetix-*.desktop
+EOF
+}
+
+runner_dir="$HOME/.local/share/krunner/sources"
+mkdir -p "$runner_dir"
+
+make_plugin() {
+  local name="$1" trigger="$2" cmd="$3" desc="$4"
+  cat > "$runner_dir/kinetix-$name.desktop" <<EOF
+[Desktop Entry]
+Name=Kinetix $name
+Comment=$desc
+Type=Service
+X-KDE-ServiceTypes=Runner
+X-KDE-Library=krunner_kinetix_$name
+X-KDE-PluginInfo-Name=kinetix-$name
+X-KDE-PluginInfo-Author=Kinetix OS
+X-KDE-PluginInfo-Version=0.1
+X-KDE-PluginInfo-License=GPL
+X-KDE-PluginInfo-EnabledByDefault=true
+Icon=system-search
+
+[Config]
+Trigger=$trigger
+Command=$cmd
+EOF
+}
+
+case "${1:-list}" in
+  list) ls -1 "$runner_dir"/kinetix-*.desktop 2>/dev/null | xargs -n1 basename 2>/dev/null || echo "(none installed)" ;;
+  install)
+    target="${2:-all}"
+    case "$target" in
+      bundle|all)   make_plugin bundle   "kinetix bundle"   "kinetix-bundle-centre" "Install Kinetix software bundles" ;;
+      snapshot|all) make_plugin snapshot "kinetix snapshot" "kinetix-rescue"          "Restore Timeshift snapshots" ;;
+      update|all)   make_plugin update   "kinetix update"   "kinetix-update"         "Run APT update+upgrade" ;;
+      help|all)     make_plugin help     "kinetix help"     "kinetix-help"           "Open Kinetix help" ;;
+      *) echo "Unknown plugin: $target" >&2; exit 2 ;;
+    esac
+    qdbus6 org.kde.krunner /App refresh 2>/dev/null || true
+    echo "Installed $target KRunner plugin(s)."
+    ;;
+  remove)
+    target="${2:-all}"
+    if [[ "$target" == all ]]; then rm -f "$runner_dir"/kinetix-*.desktop; else rm -f "$runner_dir/kinetix-$target.desktop"; fi
+    qdbus6 org.kde.krunner /App refresh 2>/dev/null || true
+    echo "Removed $target KRunner plugin(s)."
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
