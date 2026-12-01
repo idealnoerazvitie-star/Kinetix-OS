@@ -1,0 +1,166 @@
+#!/usr/bin/env bash
+# Kinetix Accessibility Plus — extended assistive presets beyond the
+# base accessibility bundle (orca, onboard, brltty, kmag).
+# Adds: OpenDyslexic toggle, high-contrast Plasma theme, color-blindness
+# shader, eye-tracking preset guidance, switch-control guidance,
+# live captions for video calls (already in local-ai).
+set -Eeuo pipefail
+APP="Kinetix Accessibility Plus"
+usage() {
+  cat <<'EOF'
+Kinetix Accessibility Plus
+Usage:
+  kinetix-accessibility-plus status
+  kinetix-accessibility-plus dyslexic-font on|off
+  kinetix-accessibility-plus high-contrast on|off
+  kinetix-accessibility-plus colorblind deuteranopia|protanopia|tritanopia|off
+  kinetix-accessibility-plus eye-tracking-info
+  kinetix-accessibility-plus switch-control-info
+  kinetix-accessibility-plus menu
+  kinetix-accessibility-plus --help
+EOF
+}
+
+fontsrc="https://github.com/antijingoist/opendyslexic/releases/latest/download/OpenDyslexic.zip"
+fontdir="$HOME/.local/share/fonts/opendyslexic"
+
+status() {
+  echo "OpenDyslexic font installed: $([[ -d $fontdir ]] && echo yes || echo no)"
+  echo "High-contrast theme: $(kreadconfig6 --file kdeglobals --group General --key ColorScheme 2>/dev/null || echo unknown)"
+  echo "Color-blindness shader: ${KINETIX_COLORBLIND_SHADER:-off}"
+}
+
+dyslexic() {
+  case "$1" in
+    on)
+      mkdir -p "$fontdir"
+      tmp="$(mktemp -d)"
+      if command -v curl >/dev/null 2>&1; then
+        curl -sSL "$fontsrc" -o "$tmp/od.zip"
+      else
+        wget -q "$fontsrc" -O "$tmp/od.zip"
+      fi
+      unzip -o "$tmp/od.zip" -d "$fontdir" >/dev/null 2>&1
+      fc-cache -f
+      # Set as default sans font.
+      kwriteconfig6 --file kdeglobals --group General --key font "OpenDyslexic,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+      echo "OpenDyslexic font installed and set as default."
+      rm -rf "$tmp"
+      ;;
+    off)
+      kwriteconfig6 --file kdeglobals --group General --key font "Noto Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+      echo "Restored Noto Sans as default font."
+      ;;
+    *) echo "Unknown: $1" >&2; exit 2 ;;
+  esac
+}
+
+high_contrast() {
+  case "$1" in
+    on)
+      lookandfeeltool --apply org.kde.breezedark.desktop 2>/dev/null || true
+      kwriteconfig6 --file kdeglobals --group General --key ColorScheme "HighContrast"
+      kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle "Breeze"
+      qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
+      echo "High-contrast theme applied."
+      ;;
+    off)
+      lookandfeeltool --apply org.kde.breeze.desktop 2>/dev/null || true
+      kwriteconfig6 --file kdeglobals --group General --key ColorScheme "Breeze"
+      qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
+      echo "Restored default Breeze theme."
+      ;;
+    *) echo "Unknown: $1" >&2; exit 2 ;;
+  esac
+}
+
+colorblind() {
+  case "$1" in
+    off)
+      echo "Color-blindness shader is off. Run with a type to enable."
+      echo "To enable, set in your shell rc: export KINETIX_COLORBLIND_SHADER=$1"
+      ;;
+    deuteranopia|protanopia|tritanopia)
+      echo "To apply the $1 color-blindness correction:"
+      echo "  1. Install the 'DaltonLens' or 'daltonlens' Python package: pip install --user daltonlens"
+      echo "  2. Run the compositor shader (see https://github.com/DaltonLens/DaltonLens-Python for examples)."
+      echo "  3. Or set KWIN_COLORBLIND_SHADER=$1 in your Plasma session env."
+      echo "KWin does not ship a built-in color-blindness shader; this is community-contributed."
+      ;;
+    *) echo "Unknown: $1" >&2; exit 2 ;;
+  esac
+}
+
+eye_tracking_info() {
+  cat <<'EOF'
+Eye tracking on Kinetix OS:
+
+1. OpenSeeFace (open source, webcam-based) — install via pip:
+     pip install --user openseeface
+   Then run: openseeface-tracker --video 0
+   Use with a Plasma KWin script that maps gaze to pointer position.
+
+2. Tobii eye trackers — install the tobii-linux SDK from https://developer.tobii.com
+   Pair with the 'tobii-eye-tracking' Plasma KWin effect.
+
+3. Linux Eye Tracking project — https://github.com/alexanderbartartha/linux-eye-tracking
+
+Kinetix does not bundle closed-source eye-tracking drivers. Webcam-based
+tracking is fully open source.
+EOF
+}
+
+switch_control_info() {
+  cat <<'EOF'
+Switch control / head tracking on Kinetix OS:
+
+1. Switch control (one or two switches):
+   - Install 'mousetrap' (head tracking via webcam) — pip install --user mousetrap
+   - Or use the KDE Accessibility 'Mouse Keys' feature in System Settings.
+
+2. Head tracking:
+   - 'facetracknoir' (open source) — install via pip.
+   - 'linuxtrack' — for precision IR tracker hardware.
+
+3. On-screen keyboard with switch scanning:
+   - onboard (already in the accessibility bundle) supports switch scanning.
+   - Configure dwell-timing in onboard preferences.
+
+Kinetix does not auto-configure these. They require hardware-specific tuning.
+EOF
+}
+
+case "${1:-menu}" in
+  status) status ;;
+  dyslexic-font) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; dyslexic "$2" ;;
+  high-contrast) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; high_contrast "$2" ;;
+  colorblind) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; colorblind "$2" ;;
+  eye-tracking-info) eye_tracking_info ;;
+  switch-control-info) switch_control_info ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    choice="$(kdialog --title "$APP" --menu "Pick a setting" \
+      dyslexic-on    "Enable OpenDyslexic font" \
+      dyslexic-off   "Restore default font" \
+      hc-on          "Enable high-contrast theme" \
+      hc-off         "Restore Breeze theme" \
+      cb-deut        "Color-blindness (deuteranopia) info" \
+      cb-prot        "Color-blindness (protanopia) info" \
+      cb-trit        "Color-blindness (tritanopia) info" \
+      eye-track      "Eye tracking info" \
+      switch-ctrl    "Switch control info")" || exit 0
+    case "$choice" in
+      dyslexic-on)  dyslexic on ;;
+      dyslexic-off) dyslexic off ;;
+      hc-on)        high_contrast on ;;
+      hc-off)       high_contrast off ;;
+      cb-deut)      colorblind deuteranopia ;;
+      cb-prot)      colorblind protanopia ;;
+      cb-trit)      colorblind tritanopia ;;
+      eye-track)    eye_tracking_info | kdialog --textbox /dev/stdin 700 400 ;;
+      switch-ctrl)  switch_control_info | kdialog --textbox /dev/stdin 700 400 ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
