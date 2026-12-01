@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Kinetix Firewall Profiles — UFW preset switcher.
+# Each profile maps to a known set of UFW rules. The user is shown a
+# confirmation dialog before rules are applied.
+set -Eeuo pipefail
+APP="Kinetix Firewall Profiles"
+usage() {
+  cat <<'EOF'
+Kinetix Firewall Profiles
+Usage:
+  kinetix-firewall-profiles list
+  kinetix-firewall-profiles apply home|office|public|paranoid|off
+  kinetix-firewall-profiles menu
+  kinetix-firewall-profiles --help
+
+Profiles are informational presets; they call ufw with sensible defaults.
+Always review the rules before applying in production.
+EOF
+}
+
+profiles() {
+  cat <<'EOF'
+home       — deny incoming, allow outgoing, allow SSH/CUPS/Samba from LAN
+office     — deny incoming, allow outgoing, allow SSH from LAN only
+public     — deny incoming, allow outgoing, deny all LAN services
+paranoid   — deny incoming, deny outgoing except DNS/HTTP/HTTPS/NTP
+off        — disable UFW entirely (not recommended)
+EOF
+}
+
+apply_profile() {
+  local p="$1"
+  command -v ufw >/dev/null 2>&1 || { echo "ufw not installed." >&2; exit 1; }
+  sudo ufw --force reset
+  case "$p" in
+    home)
+      sudo ufw default deny incoming
+      sudo ufw default allow outgoing
+      sudo ufw allow from 192.168.0.0/16 to any port 22 proto tcp
+      sudo ufw allow from 192.168.0.0/16 to any port 631 proto tcp   # CUPS
+      sudo ufw allow from 192.168.0.0/16 to any port 445 proto tcp   # Samba
+      sudo ufw allow from 192.168.0.0/16 to any port 139 proto tcp
+      ;;
+    office)
+      sudo ufw default deny incoming
+      sudo ufw default allow outgoing
+      sudo ufw allow from 10.0.0.0/8 to any port 22 proto tcp
+      ;;
+    public)
+      sudo ufw default deny incoming
+      sudo ufw default allow outgoing
+      ;;
+    paranoid)
+      sudo ufw default deny incoming
+      sudo ufw default deny outgoing
+      sudo ufw allow out 53 proto udp      # DNS
+      sudo ufw allow out 80 proto tcp      # HTTP
+      sudo ufw allow out 443 proto tcp     # HTTPS
+      sudo ufw allow out 123 proto udp     # NTP
+      ;;
+    off)
+      sudo ufw disable
+      echo "UFW disabled."
+      return 0
+      ;;
+    *) echo "Unknown profile: $p" >&2; exit 2 ;;
+  esac
+  sudo ufw --force enable
+  echo "Profile '$p' applied."
+  sudo ufw status verbose
+}
+
+case "${1:-menu}" in
+  list) profiles ;;
+  apply) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; apply_profile "$2" ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required for menu." >&2; exit 1; }
+    choice="$(kdialog --title "$APP" --menu "Choose a firewall preset" \
+      home       "Home — allow SSH/CUPS/Samba from LAN" \
+      office     "Office — allow SSH from LAN only" \
+      public     "Public — deny all incoming" \
+      paranoid   "Paranoid — deny outgoing except DNS/HTTP/HTTPS/NTP" \
+      off        "Disable UFW (not recommended)")" || exit 0
+    kdialog --warningyesno "Apply '$choice' profile? This will reset UFW rules." || exit 0
+    apply_profile "$choice" | tee >(kdialog --textbox /dev/stdin 700 400)
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

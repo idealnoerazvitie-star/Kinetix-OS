@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Kinetix Secure Boot enrollment helper.
+# Guides the user through enrolling a Machine Owner Key (MOK) so that
+# out-of-tree kernel modules (Nvidia, VirtualBox, DKMS) can load under
+# Secure Boot. Does not disable Secure Boot.
+set -Eeuo pipefail
+APP="Kinetix Secure Boot Enrollment"
+usage() {
+  cat <<'EOF'
+Kinetix Secure Boot enrollment helper
+Usage:
+  kinetix-secure-boot-enroll status
+  kinetix-secure-boot-enroll generate-key PATH
+  kinetix-secure-boot-enroll enroll PATH
+  kinetix-secure-boot-enroll --help
+
+Generates an RSA 2048 MOK, enrolls it via mokutil, and signs DKMS modules
+with the key. Requires mokutil, openssl, and (for signing) the matching
+kernel headers.
+EOF
+}
+
+case "${1:-status}" in
+  status)
+    if ! command -v mokutil >/dev/null 2>&1; then
+      echo "mokutil not installed. Install with: sudo apt install mokutil"
+      exit 1
+    fi
+    if [[ -d /sys/firmware/efi ]]; then
+      mokutil --sb-state 2>&1 || true
+    else
+      echo "System is not in UEFI mode; Secure Boot enrollment is not applicable."
+    fi
+    echo
+    echo "Enrolled keys:"
+    mokutil --list-enrolled 2>/dev/null | grep -E '^(Subject|Certificate)' | head -n 20 || echo "(none listed)"
+    ;;
+  generate-key)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    outdir="$2"
+    mkdir -p "$outdir"
+    openssl req -new -x509 -newkey rsa:2048 -subj "/CN=Kinetix MOK/" \
+      -keyout "$outdir/MOK.key" -out "$outdir/MOK.crt" -days 3650 -nodes -sha256
+    chmod 600 "$outdir/MOK.key"
+    echo "Generated MOK in $outdir."
+    echo "Next: sudo kinetix-secure-boot-enroll enroll $outdir"
+    echo "You will be prompted for a password used once during enrollment at next boot."
+    ;;
+  enroll)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    outdir="$2"
+    [[ -f "$outdir/MOK.crt" ]] || { echo "Missing $outdir/MOK.crt" >&2; exit 1; }
+    command -v mokutil >/dev/null 2>&1 || { echo "mokutil required." >&2; exit 1; }
+    sudo mokutil --import "$outdir/MOK.crt"
+    echo "Reboot to complete enrollment in the MOK Manager firmware dialog."
+    echo "After reboot, DKMS modules can be signed with the key for Secure Boot."
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

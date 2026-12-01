@@ -1,0 +1,77 @@
+# Kinetix OS — extra application bundles (Expansion Pack)
+# These bundles extend the base catalogue in app-bundles.yaml.
+# Install with: sudo kinetix-bundle <name>   (same UI as base bundles)
+# The bundle installer already reads every YAML file in config/.
+
+bundles:
+  privacy-anon:
+    description: "Privacy, anonymity and metadata sanitization tools"
+    license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks."
+    packages: [tor, torsocks, onionshare, mat2, secure-delete, gnupg2, paperkey, monet, python3-gnupg]
+    flatpak: [org.torproject.torbrowser-launcher, org.onionshare.OnionShare, re.sonny.E2EE]
+
+  vpn:
+    description: "VPN clients and mesh networking for secure remote access"
+    license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks."
+    packages: [wireguard, wireguard-tools, openvpn, openvpn-systemd-resolved, easy-rsa, tailscale, network-manager-openvpn-gnome, network-manager-wireguard]
+
+  iot-home:
+    description: "Smart-home and IoT development: Home Assistant, MQTT, Node-RED, Zigbee2MQTT"
+    license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks."
+    packages: [mosquitto, mosquitto-clients, nodejs, npm, python3-paho-mqtt, sqlite3, curl, jq]
+    postinstall: |
+      # Home Assistant and Zigbee2MQTT are installed as containers via docker/podman.
+      # The bundle installer prints this guidance; it does not pull images automatically.
+      echo "Install Home Assistant: docker run -d --name homeassistant ... (see docs/extra-bundles.md)"
+
+  3d-printing:
+    description: "3D printing slicers, control software and model management"
+    license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks."
+    packages: [prusa-slicer, cura, pronterface, python3-serial, meshlab, openscad]
+    flatpak: [com.prusa3d.PrusaSlicer, org.ultimaker.cura, xyz.mm.Studio, org.freecadweb.FreeCAD]
+
+  cnc-laser:
+    description: "CNC, laser engraving and G-code sending tools"
+    license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks."
+    packages: [bcnc, lasergrbl, candle, universal-gcode-sender, python3-serial, gerbv]
+
+  sdr:
+    description: "Software-defined radio reception, decoding and signal analysis"
+    license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks."
+    packages: [gnuradio, gqrx-sdr, rtl-sdr, hackrf, multimon-ng, dump1090-mutability, cubicsdr, soapysdr-tools]
+
+  music-production:
+    description: "DAWs, synthesizers, drum machines and JACK/PipeWire bridge"
+    license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks."
+    packages: [rosegarden, hydrogen, zynaddsubfx, yoshimi, non-daw, non-mixer, qtractor, patchage, amsynth, calf-plugins, carla, jack-audio-connection-kit, pipewire-jack]
+    flatpak: [org.zrythm.Zrythm, re.rcom.UVImidi]
+
+  local-ai:
+    description: "Local LLMs, image generation, transcription and document Q&A (offline)"
+    license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks."
+    packages: [ollama, python3-pip, python3-venv, python3-transformers, ffmpeg, vulkan-tools, mesa-vulkan-drivers]
+    postinstall: |
+      # GPU/VRAM pre-flight is run by scripts/kinetix-ai-installer before pulling models.
+      echo "Run 'kinetix-ai-installer probe' to check GPU/CPU compatibility before downloading models."
+
+  kids-education:
+    description: "Educational games and learning tools for children"
+    license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks."
+    packages: [gcompris-qt, childsplay, tuxpaint, tuxmath, tuxtype, kllettres, kalzium, marble, ktouch, kgeography]
+    flatpak: [com.endlessnetwork.Hatchimals, org.kde.kalgebra]
+
+  enterprise-mdm:
+    description: "Enterprise enrollment, policy and asset management client tools"
+    license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks."
+    packages: [freeipa-client, policykit-1-gnome, osquery, fleetdm-client, sssd, sssd-tools, realmd, oddjob, oddjob-mkhomedir, ca-certificates]
+
+  fonts-i18n:
+    description: "International fonts, IMEs and language packs for global input"
+    license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks."
+    packages: [fonts-noto, fonts-noto-cjk, fonts-noto-cjk-extra, fonts-noto-color-emoji, fonts-noto-extra, fonts-noto-ui-core, fonts-noto-mono, fonts-noto-core, fonts-arabeyes, fonts-opendyslexic, fcitx5, fcitx5-config-qt, fcitx5-frontend-gtk3, fcitx5-frontend-qt5, ibus, ibus-m17n, ibus-gtk, ibus-gtk3, im-config, locales-all]
+
+  cloud-sync:
+    description: "Cloud-storage clients and rclone presets for major providers"
+    license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks."
+    packages: [rclone, rclone-browser, restic, cryptomator, syncthing, deja-dup, gnome-online-accounts]
+    flatpak: [com.nextcloud.desktopclient.nextcloud, io.github.mihaimorariu.SysDWeb, org.cryptomator.Cryptomator]

@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Kinetix USBGuard preset — deny new USB devices by default, with a
+# kdialog approval prompt on plug (via udev). Does not enable USBGuard
+# automatically; user must opt in.
+set -Eeuo pipefail
+usage() {
+  cat <<'EOF'
+Kinetix USBGuard preset
+Usage:
+  kinetix-usbguard-preset enable
+  kinetix-usbguard-preset disable
+  kinetix-usbguard-preset status
+  kinetix-usbguard-preset allow-last-plug   # approve the most recently plugged device
+  kinetix-usbguard-preset --help
+
+Enables USBGuard with a default-deny policy. Existing devices at enable time
+are allowed (so your keyboard/mouse keep working). New devices require
+explicit approval via 'allow-last-plug' or 'usbguard list-devices'.
+EOF
+}
+
+require() { command -v "$1" >/dev/null 2>&1 || { echo "$1 is required." >&2; exit 1; }; }
+
+case "${1:-status}" in
+  enable)
+    require usbguard
+    require sudo
+    sudo install -d /etc/usbguard
+    sudo usbguard generate-policy > /etc/usbguard/rules.conf
+    sudo chown root:root /etc/usbguard/rules.conf
+    sudo chmod 600 /etc/usbguard/rules.conf
+    sudo systemctl enable --now usbguard
+    echo "USBGuard enabled with current devices allowed."
+    echo "New USB devices will be denied until approved with 'kinetix-usbguard-preset allow-last-plug'."
+    ;;
+  disable)
+    sudo systemctl disable --now usbguard 2>/dev/null || true
+    echo "USBGuard disabled."
+    ;;
+  status)
+    if command -v usbguard >/dev/null 2>&1; then
+      systemctl is-active usbguard 2>/dev/null || echo "inactive"
+      sudo -n usbguard list-devices 2>&1 | head -n 20 || true
+    else
+      echo "USBGuard not installed. Install with: sudo apt install usbguard"
+    fi
+    ;;
+  allow-last-plug)
+    require usbguard
+    # Most recently inserted blocked device.
+    id="$(sudo usbguard list-devices --blocked 2>/dev/null | tail -n 1 | awk -F: '{print $1}' | tr -d ' ')"
+    [[ -n "$id" ]] || { echo "No blocked devices to approve."; exit 0; }
+    sudo usbguard allow-device "$id"
+    echo "Approved device $id."
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

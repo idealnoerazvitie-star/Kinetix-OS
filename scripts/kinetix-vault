@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Kinetix Vault — create and mount an encrypted gocryptfs volume on demand.
+# Does not auto-mount at boot; user mounts explicitly with a passphrase.
+set -Eeuo pipefail
+APP="Kinetix Vault"
+usage() {
+  cat <<'EOF'
+Kinetix Vault
+Usage:
+  kinetix-vault create PATH [SIZE_MB]
+  kinetix-vault mount PATH MOUNTPOINT
+  kinetix-vault umount MOUNTPOINT
+  kinetix-vault menu
+  kinetix-vault --help
+
+Creates an encrypted gocryptfs directory, or mounts an existing one.
+Requires gocryptfs (apt install gocryptfs). Files at rest are encrypted;
+the mountpoint is plain while mounted.
+EOF
+}
+
+require() { command -v "$1" >/dev/null 2>&1 || { echo "$1 is required." >&2; exit 1; }; }
+
+case "${1:-menu}" in
+  create)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    require gocryptfs
+    path="$2"
+    mkdir -p "$path"
+    [[ -d "$path" ]] || { echo "Cannot create $path" >&2; exit 1; }
+    gocryptfs -init "$path"
+    echo "Encrypted vault created at $path."
+    echo "Mount with: kinetix-vault mount $path ~/vault"
+    ;;
+  mount)
+    [[ -n "${2:-}" && -n "${3:-}" ]] || { usage >&2; exit 2; }
+    require gocryptfs
+    src="$2"; mp="$3"
+    mkdir -p "$mp"
+    gocryptfs "$src" "$mp"
+    echo "Mounted $src at $mp."
+    ;;
+  umount)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    require fusermount
+    fusermount -u "$2"
+    echo "Unmounted $2."
+    ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required for menu." >&2; exit 1; }
+    choice="$(kdialog --title "$APP" --menu "Kinetix Vault" \
+      create "Create a new encrypted vault" \
+      mount  "Mount an existing vault" \
+      umount "Unmount a vault")" || exit 0
+    case "$choice" in
+      create)
+        path="$(kdialog --title "Vault location" --getexistingdirectory "$HOME")" || exit 0
+        kinetix-vault create "$path"
+        ;;
+      mount)
+        src="$(kdialog --title "Encrypted directory" --getexistingdirectory "$HOME")" || exit 0
+        mp="$(kdialog --title "Mountpoint" --getexistingdirectory "$HOME")" || exit 0
+        kinetix-vault mount "$src" "$mp"
+        ;;
+      umount)
+        mp="$(kdialog --title "Mountpoint to unmount" --getexistingdirectory "$HOME")" || exit 0
+        kinetix-vault umount "$mp"
+        ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
