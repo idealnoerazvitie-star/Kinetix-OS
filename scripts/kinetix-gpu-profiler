@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Kinetix GPU Profiler — detect Nvidia/AMD/Intel and apply recommended
+# Mesa env vars, power-level for AMD, nvidia-powerd for Nvidia.
+set -Eeuo pipefail
+APP="Kinetix GPU Profiler"
+usage() {
+  cat <<'EOF'
+Kinetix GPU Profiler
+Usage:
+  kinetix-gpu-profiler detect
+  kinetix-gpu-profiler apply PRESET
+  kinetix-gpu-profiler presets
+  kinetix-gpu-profiler --help
+
+detect:  prints GPU vendor, model, VRAM (if available), driver in use.
+presets: lists available presets (nvidia, amd, intel, auto, off).
+apply:   writes environment hints to ~/.config/kinetix/gpu-env.sh that
+         the user can source from their shell rc or Plasma session.
+EOF
+}
+
+detect() {
+  echo "== PCI graphics devices =="
+  if command -v lspci >/dev/null 2>&1; then
+    lspci -nn | grep -Ei 'VGA|3D|Display'
+  fi
+  echo
+  if command -v nvidia-smi >/dev/null 2>&1; then
+    echo "== NVIDIA =="
+    nvidia-smi --query-gpu=name,memory.total,driver_version,power.draw --format=csv,noheader 2>&1 | head -n 5
+  fi
+  if command -v rocminfo >/dev/null 2>&1; then
+    echo "== AMD ROCm =="
+    rocminfo 2>&1 | grep -E 'Marketing Name|Name:' | head -n 6
+  fi
+  if command -v vulkaninfo >/dev/null 2>&1; then
+    echo "== Vulkan devices =="
+    vulkaninfo --summary 2>/dev/null | grep -E 'deviceName|apiVersion|driverName' | head -n 12 || true
+  fi
+  echo
+  echo "Loaded kernel modules:"
+  lsmod | grep -E 'nvidia|amdgpu|radeon|i915|nouveau' | awk '{print $1}' | sort -u
+}
+
+presets() {
+  echo "nvidia   — VK_ICD_FILENAMES=nvidia_icd.x86_64.json, __GL_SYNC_TO_VBLANK=1"
+  echo "amd      — RADV_PERFTEST=aco, radeonsi_zerovram=1"
+  echo "intel    — INTEL_DEBUG=perf, intel ICD"
+  echo "auto     — picks based on detect"
+  echo "off      — clears any Kinetix GPU env"
+}
+
+apply_preset() {
+  local p="$1" out="$HOME/.config/kinetix/gpu-env.sh"
+  mkdir -p "$(dirname "$out")"
+  case "$p" in
+    nvidia)
+      cat > "$out" <<'EOF'
+# Kinetix GPU env (NVIDIA) — source from ~/.bashrc or Plasma session
+export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.x86_64.json
+export __GL_SYNC_TO_VBLANK=1
+export __GL_SHADER_DISK_CACHE=1
+EOF
+      ;;
+    amd)
+      cat > "$out" <<'EOF'
+# Kinetix GPU env (AMD) — source from ~/.bashrc or Plasma session
+export RADV_PERFTEST=aco
+export radeonsi_zerovram=1
+export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/radeon_icd.x86_64.json
+EOF
+      ;;
+    intel)
+      cat > "$out" <<'EOF'
+# Kinetix GPU env (Intel) — source from ~/.bashrc or Plasma session
+export INTEL_DEBUG=perf
+export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/intel_icd.x86_64.json
+EOF
+      ;;
+    auto)
+      if command -v nvidia-smi >/dev/null 2>&1; then apply_preset nvidia; return
+      elif command -v rocminfo >/dev/null 2>&1; then apply_preset amd; return
+      elif lsmod | grep -q i915; then apply_preset intel; return
+      else echo "No recognized GPU. Apply 'off' or pick manually." >&2; exit 1
+      fi
+      ;;
+    off) : > "$out" ;;
+    *) echo "Unknown preset: $p" >&2; exit 2 ;;
+  esac
+  echo "GPU env written to $out."
+  echo "Add to ~/.bashrc: [ -f $out ] && source $out"
+}
+
+case "${1:-detect}" in
+  detect) detect ;;
+  presets) presets ;;
+  apply) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; apply_preset "$2" ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
