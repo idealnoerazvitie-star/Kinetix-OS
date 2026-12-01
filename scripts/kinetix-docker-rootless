@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Kinetix Docker Rootless — configure Docker in rootless mode for the
+# current user. Idempotent: safe to re-run.
+set -Eeuo pipefail
+usage() {
+  cat <<'EOF'
+Kinetix Docker Rootless
+Usage:
+  kinetix-docker-rootless setup
+  kinetix-docker-rootless status
+  kinetix-docker-rootless teardown
+  kinetix-docker-rootless --help
+
+Configures rootless Docker for the current user via dockerd-rootless.sh.
+Requires docker.io, uidmap, and dbus-user-session installed.
+EOF
+}
+
+case "${1:-status}" in
+  setup)
+    command -v dockerd-rootless.sh >/dev/null 2>&1 || { echo "dockerd-rootless.sh not found. Install docker.io and uidmap." >&2; exit 1; }
+    # Ensure subuid/subgid ranges exist for the user.
+    if ! grep -q "^$(id -un):" /etc/subuid 2>/dev/null; then
+      sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 "$USER"
+    fi
+    dockerd-rootless.sh install
+    systemctl --user enable --now docker.socket
+    echo "Rootless Docker enabled for $USER. Add 'export DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock' to your shell rc."
+    ;;
+  status)
+    systemctl --user is-active docker.socket 2>&1 || true
+    systemctl --user is-active docker.service 2>&1 || true
+    echo "DOCKER_HOST=${DOCKER_HOST:-unset}"
+    ;;
+  teardown)
+    systemctl --user disable --now docker.socket docker.service 2>/dev/null || true
+    echo "Rootless Docker stopped. To fully remove, run: dockerd-rootless.sh uninstall"
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Kinetix Devbox — Distrobox/Toolbx preset container creator.
+# One-click "Ubuntu 24.04 dev box", "Fedora Rawhide dev box", etc.
+set -Eeuo pipefail
+APP="Kinetix Devbox"
+usage() {
+  cat <<'EOF'
+Kinetix Devbox
+Usage:
+  kinetix-devbox list
+  kinetix-devbox create PRESET [NAME]
+  kinetix-devbox enter NAME
+  kinetix-devbox remove NAME
+  kinetix-devbox menu
+  kinetix-devbox --help
+
+Presets:
+  ubuntu-24.04   Ubuntu 24.04 LTS with build-essential, git, vim
+  ubuntu-22.04   Ubuntu 22.04 LTS with build-essential
+  fedora-rawhide Fedora Rawhide with @development-tools
+  debian-trixie  Debian Trixie (matches host)
+  arch           Arch Linux with base-devel
+
+Requires distrobox (or toolbox as fallback).
+EOF
+}
+
+require_dbox() {
+  if command -v distrobox >/dev/null 2>&1; then return 0; fi
+  if command -v toolbox >/dev/null 2>&1; then return 0; fi
+  echo "Neither distrobox nor toolbox is installed." >&2
+  exit 1
+}
+
+create_preset() {
+  local preset="$1" name="${2:-kinetix-$preset}"
+  local image init
+  case "$preset" in
+    ubuntu-24.04) image="ubuntu:24.04"; init="apt-get update && apt-get -y install build-essential git vim curl" ;;
+    ubuntu-22.04) image="ubuntu:22.04"; init="apt-get update && apt-get -y install build-essential git vim curl" ;;
+    fedora-rawhide) image="fedora:rawhide"; init="dnf -y groupinstall development-tools && dnf -y install git vim curl" ;;
+    debian-trixie) image="debian:trixie"; init="apt-get update && apt-get -y install build-essential git vim curl" ;;
+    arch) image="archlinux:latest"; init="pacman -Syu --noconfirm base-devel git vim curl" ;;
+    *) echo "Unknown preset: $preset" >&2; exit 2 ;;
+  esac
+  if command -v distrobox >/dev/null 2>&1; then
+    distrobox create --name "$name" --image "$image" --init-hooks "$init"
+    echo "Created devbox '$name'. Enter with: kinetix-devbox enter $name"
+  else
+    # toolbox fallback (only Fedora-family images really work)
+    toolbox create -y -c "$name" -i "$image"
+  fi
+}
+
+case "${1:-menu}" in
+  list) echo "Presets: ubuntu-24.04 ubuntu-22.04 fedora-rawhide debian-trixie arch" ;;
+  create)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    require_dbox; create_preset "$2" "${3:-}"
+    ;;
+  enter)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    require_dbox
+    if command -v distrobox >/dev/null 2>&1; then distrobox enter "$2"; else toolbox enter "$2"; fi
+    ;;
+  remove)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    require_dbox
+    if command -v distrobox >/dev/null 2>&1; then distrobox rm -f "$2"; else toolbox rm -f "$2"; fi
+    ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required for menu." >&2; exit 1; }
+    choice="$(kdialog --title "$APP" --menu "Create a dev box" \
+      ubuntu-24.04   "Ubuntu 24.04 LTS dev box" \
+      ubuntu-22.04   "Ubuntu 22.04 LTS dev box" \
+      fedora-rawhide "Fedora Rawhide dev box" \
+      debian-trixie  "Debian Trixie dev box (matches host)" \
+      arch           "Arch Linux dev box")" || exit 0
+    create_preset "$choice"
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Kinetix pre-commit setup — install pre-commit hooks for the Kinetix
+# source tree (shellcheck, shfmt, yamllint, ruff).
+set -Eeuo pipefail
+usage() {
+  cat <<'EOF'
+Kinetix pre-commit setup
+Usage:
+  kinetix-precommit-setup install [REPO_PATH]
+  kinetix-precommit-setup run [REPO_PATH]
+  kinetix-precommit-setup --help
+
+Installs a .pre-commit-config.yaml in REPO_PATH (default: current dir)
+that runs shellcheck, shfmt, yamllint, ruff, and end-of-file-fixer.
+EOF
+}
+
+case "${1:-install}" in
+  install)
+    repo="${2:-.}"
+    cat > "$repo/.pre-commit-config.yaml" <<'EOF'
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-shell
+      - id: check-merge-conflict
+  - repo: https://github.com/koalaman/shellcheck-precommit
+    rev: v0.10.0
+    hooks:
+      - id: shellcheck
+  - repo: https://github.com/scop/pre-commit-shfmt
+    rev: v3.8.0-1
+    hooks:
+      - id: shfmt
+  - repo: https://github.com/adrienverge/yamllint.git
+    rev: v1.35.1
+    hooks:
+      - id: yamllint
+        args: [--no-warnings, -d, '{extends: default, rules: {line-length: {max: 200}, document-start: {present: false}}}']
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.6.9
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+EOF
+    if command -v pre-commit >/dev/null 2>&1; then
+      (cd "$repo" && pre-commit install)
+      echo "pre-commit installed in $repo."
+    else
+      echo "Wrote $repo/.pre-commit-config.yaml. Install pre-commit (pip install pre-commit) and run 'pre-commit install'."
+    fi
+    ;;
+  run)
+    repo="${2:-.}"
+    command -v pre-commit >/dev/null 2>&1 || { echo "pre-commit not installed." >&2; exit 1; }
+    (cd "$repo" && pre-commit run --all-files)
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
