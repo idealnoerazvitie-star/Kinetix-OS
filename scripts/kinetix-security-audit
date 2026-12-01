@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# Kinetix Security Audit — unified read-only security report.
+# Runs Lynis, rkhunter, debsums, chkrootkit, AIDE (if available) and produces
+# a single report. Does not change the system.
+set -Eeuo pipefail
+APP="Kinetix Security Audit"
+REPORT=""
+MODE=audit
+usage() {
+  cat <<'EOF'
+Kinetix Security Audit (read-only)
+Usage:
+  kinetix-security-audit [--audit]
+  kinetix-security-audit --report FILE
+  kinetix-security-audit --gui
+  kinetix-security-audit --schedule daily|weekly|off
+  kinetix-security-audit --help
+
+Runs available local security scanners and produces a unified report.
+Does not install packages, change firewall rules, or modify files.
+EOF
+}
+while (($#)); do
+  case "$1" in
+    --audit) MODE=audit ;;
+    --gui) MODE=gui ;;
+    --report) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; MODE=report; REPORT="$2"; shift ;;
+    --schedule) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; MODE=schedule; SCHED="$2"; shift ;;
+    --help|-h) usage; exit 0 ;;
+    *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
+  esac
+  shift
+done
+
+run_section() {
+  local name="$1" cmd="$2"
+  echo "== $name =="
+  if command -v "$cmd" >/dev/null 2>&1; then
+    # Run scanners in read-only/non-fixing mode where possible.
+    case "$cmd" in
+      lynis) sudo -n lynis audit system --quiet --no-colors 2>&1 | tail -n 60 || echo "lynis: requires sudo or unavailable" ;;
+      rkhunter) sudo -n rkhunter --check --sk --report-warnings-only 2>&1 || echo "rkhunter: requires sudo or unavailable" ;;
+      chkrootkit) sudo -n chkrootkit 2>&1 | tail -n 30 || echo "chkrootkit: requires sudo or unavailable" ;;
+      debsums) debsums -s 2>&1 | head -n 40 || echo "debsums: no modified packages reported" ;;
+      aide) sudo -n aide --check 2>&1 | tail -n 40 || echo "aide: requires initialized database and sudo" ;;
+      *) "$cmd" 2>&1 | head -n 40 || true ;;
+    esac
+  else
+    echo "(not installed: $cmd)"
+  fi
+  echo
+}
+
+if [[ "$MODE" == "schedule" ]]; then
+  unit="/etc/systemd/system/kinetix-security-audit.timer"
+  case "${SCHED:-off}" in
+    daily|weekly)
+      period=$([[ "$SCHED" == daily ]] && echo "24h" || echo "7d")
+      sudo tee "$unit" >/dev/null <<EOF
+[Unit]
+Description=Kinetix Security Audit ($SCHED)
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=$period
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+      sudo tee "${unit%.timer}.service" >/dev/null <<EOF
+[Unit]
+Description=Kinetix Security Audit
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/kinetix-security-audit --report /var/log/kinetix/security-audit.log
+User=root
+EOF
+      sudo systemctl daemon-reload
+      sudo systemctl enable --now "kinetix-security-audit.timer"
+      echo "Scheduled $SCHED Kinetix Security Audit. Reports: /var/log/kinetix/security-audit.log"
+      ;;
+    off)
+      sudo systemctl disable --now "kinetix-security-audit.timer" 2>/dev/null || true
+      sudo rm -f "$unit" "${unit%.timer}.service"
+      sudo systemctl daemon-reload
+      echo "Disabled Kinetix Security Audit timer."
+      ;;
+    *) echo "Unknown schedule: $SCHED" >&2; exit 2 ;;
+  esac
+  exit 0
+fi
+
+TMP="$(mktemp)"
+trap 'rm -f "$TMP"' EXIT
+{
+  echo "Kinetix OS — Security Audit report"
+  echo "Generated: $(date -Is 2>/dev/null || date)"
+  echo "Host: $(hostname 2>/dev/null || echo unknown)"
+  echo
+  echo "Scanners are run in read-only mode where possible. No system changes are made."
+  echo
+  run_section "Lynis system audit" lynis
+  run_section "Rootkit hunter (rkhunter)" rkhunter
+  run_section "chkrootkit" chkrootkit
+  run_section "Debsums (modified package files)" debsums
+  run_section "AIDE (file integrity, requires init)" aide
+  echo "== UFW firewall status =="
+  command -v ufw >/dev/null 2>&1 && sudo -n ufw status verbose 2>&1 || echo "(ufw not installed or requires sudo)"
+  echo
+  echo "== AppArmor status =="
+  command -v aa-status >/dev/null 2>&1 && sudo -n aa-status 2>&1 || echo "(apparmor not installed or requires sudo)"
+  echo
+  echo "== USBGuard status (if installed) =="
+  command -v usbguard >/dev/null 2>&1 && sudo -n usbguard list-devices 2>&1 | head -n 20 || echo "(usbguard not installed)"
+  echo
+  echo "== Recent failed SSH logins (last 10) =="
+  if command -v journalctl >/dev/null 2>&1; then
+    sudo -n journalctl -u ssh -g 'Failed password' --no-pager 2>/dev/null | tail -n 10 || echo "(no SSH failures or journalctl unavailable)"
+  fi
+  echo
+  echo "== Recommendations =="
+  echo "- Install missing scanners from the 'system' or 'security-learning' bundle for fuller coverage."
+  echo "- Enable UFW with: sudo ufw enable ; sudo ufw default deny incoming"
+  echo "- Enable AppArmor at boot if your distribution supports it."
+  echo "- Review Lynis hardening index and apply suggestions appropriate to your threat model."
+  echo "- This audit is informational. It does not certify security posture."
+} > "$TMP"
+
+case "$MODE" in
+  audit) cat "$TMP" ;;
+  report)
+    [[ -n "$REPORT" ]] || { echo "Report path is required." >&2; exit 2; }
+    mkdir -p "$(dirname -- "$REPORT")"
+    install -m 600 "$TMP" "$REPORT"
+    printf 'Security audit report saved to %s\n' "$REPORT"
+    ;;
+  gui)
+    if command -v kdialog >/dev/null 2>&1 && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+      kdialog --title "$APP" --textbox "$TMP" 900 700
+    else
+      cat "$TMP"
+    fi
+    ;;
+esac

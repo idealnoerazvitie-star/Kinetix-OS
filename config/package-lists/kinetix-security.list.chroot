@@ -1,0 +1,45 @@
+# Kinetix OS — security hardening package list
+# Installed into the live image chroot via live-build.
+# These packages are present on the system but NOT enabled automatically;
+# the user enables them via kinetix-security-audit, kinetix-firewall-profiles,
+# kinetix-usbguard-preset, etc.
+
+# Auditing and integrity
+lynis
+rkhunter
+chkrootkit
+debsums
+aide
+aide-init
+
+# AppArmor
+apparmor
+apparmor-profiles
+apparmor-profiles-extra
+apparmor-utils
+
+# USB device control
+usbguard
+usbguard-applet-qt
+
+# Sandbox
+firejail
+firejail-profiles
+
+# Brute-force protection
+fail2ban
+
+# Secure Boot / MOK
+mokutil
+shim-signed
+
+# System integrity and audit
+auditd
+audispd-plugins
+
+# Hardening defaults (do not auto-apply; user runs kinetix-security-audit --schedule)
+libpam-tmpdir
+libpam-apparmor
+
+# Encrypted vault support
+gocryptfs
