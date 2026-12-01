@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Kinetix ISO signer — detached GPG signature for the ISO + SHA256SUMS.
+set -Eeuo pipefail
+usage() {
+  cat <<'EOF'
+Kinetix ISO signer
+Usage:
+  kinetix-iso-sign ISO_PATH [SHA256SUMS_PATH]
+  kinetix-iso-sign --help
+
+Signs ISO_PATH with detached GPG (.iso.sig) and signs SHA256SUMS as a
+clearsigned manifest. Requires GPG and a configured signing key.
+EOF
+}
+
+case "${1:---help}" in
+  --help|-h) usage; exit 0 ;;
+esac
+
+iso="$1"; sums="${2:-SHA256SUMS}"
+[[ -f "$iso" ]] || { echo "ISO not found: $iso" >&2; exit 1; }
+key="${KINETIX_SIGN_KEY:-$(cat /etc/kinetix/signing-key-id 2>/dev/null || true)}"
+[[ -n "$key" ]] || { echo "Set KINETIX_SIGN_KEY or /etc/kinetix/signing-key-id." >&2; exit 1; }
+
+if [[ ! -f "$sums" ]]; then
+  (cd "$(dirname -- "$iso")" && sha256sum "$(basename -- "$iso")" > "$sums")
+fi
+
+gpg --local-user "$key" --detach-sign --armor --output "${iso}.sig" "$iso"
+gpg --local-user "$key" --clearsign --output "${sums}.asc" "$sums"
+
+echo "Signed:"
+echo "  $iso.sig   (detached ISO signature)"
+echo "  ${sums}.asc (clearsigned SHA256SUMS)"
+echo
+echo "Verify with:"
+echo "  gpg --verify ${iso}.sig $iso"
+echo "  gpg --verify ${sums}.asc"
