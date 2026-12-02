@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Kinetix Service Manager — systemd unit browser GUI (enable/disable/mask,
+# view logs, restart on failure, show dependencies).
+set -Eeuo pipefail
+APP="Kinetix Service Manager"
+usage() {
+  cat <<'EOF'
+Kinetix Service Manager
+Usage:
+  kinetix-service-manager list [pattern] [--state=active|failed|all]
+  kinetix-service-manager status UNIT
+  kinetix-service-manager enable|disable|mask|unmask|restart|start|stop UNIT
+  kinetix-service-manager logs UNIT [N]
+  kinetix-service-manager deps UNIT
+  kinetix-service-manager failed
+  kinetix-service-manager menu
+  kinetix-service-manager --help
+EOF
+}
+
+list_units() {
+  local pattern="${1:-}" state="${2:-all}"
+  local flag
+  case "$state" in
+    active) flag="--state=active" ;;
+    failed) flag="--state=failed" ;;
+    *) flag="" ;;
+  esac
+  if [[ -n "$pattern" ]]; then
+    systemctl list-units $flag --no-pager --no-legend "$pattern*" 2>/dev/null | awk '{print $1, $3, $4}'
+  else
+    systemctl list-units $flag --no-pager --no-legend 2>/dev/null | awk '{print $1, $3, $4}' | head -n 60
+  fi
+}
+
+case "${1:-list}" in
+  list)
+    shift
+    local_pattern=""; local_state="all"
+    for arg in "$@"; do
+      case "$arg" in
+        --state=*) local_state="${arg#*=}" ;;
+        *) local_pattern="$arg" ;;
+      esac
+    done
+    list_units "$local_pattern" "$local_state"
+    ;;
+  status) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; systemctl status --no-pager "$2" 2>&1 | head -n 30 ;;
+  enable|disable|mask|unmask|restart|start|stop)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    sudo systemctl "$1" "$2"
+    echo "$2: $1 done."
+    ;;
+  logs)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    n="${3:-30}"
+    journalctl -u "$2" --no-pager -n "$n" 2>&1
+    ;;
+  deps)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    systemctl list-dependencies "$2" 2>&1 | head -n 30
+    ;;
+  failed) systemctl --failed --no-pager 2>&1 ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+    list_units "" "all" > "$tmp" 2>&1
+    unit="$(kdialog --title "$APP — pick unit" --menu "Units (top 60)" $(awk '{print $1"\t"$1" ("$2")"}' "$tmp" | head -n 30))" || exit 0
+    act="$(kdialog --title "$unit" --menu "Action" \
+      status   "Show status" \
+      logs     "Show recent logs" \
+      restart  "Restart" \
+      start    "Start" \
+      stop     "Stop" \
+      enable   "Enable at boot" \
+      disable  "Disable at boot" \
+      mask     "Mask (block)" \
+      unmask   "Unmask")" || exit 0
+    case "$act" in
+      status|logs|deps) kinetix-service-manager "$act" "$unit" > "$tmp" 2>&1; kdialog --textbox "$tmp" 700 500 ;;
+      *) kinetix-service-manager "$act" "$unit" ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

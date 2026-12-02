@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Kinetix Kernel Manager — switch kernel flavors, manage DKMS, blacklist,
+# remove old kernels. Read-only until an action is invoked.
+set -Eeuo pipefail
+APP="Kinetix Kernel Manager"
+usage() {
+  cat <<'EOF'
+Kinetix Kernel Manager
+Usage:
+  kinetix-kernel-manager list
+  kinetix-kernel-manager running
+  kinetix-kernel-manager install amd64|rt-amd64|cloud-amd64
+  kinetix-kernel-manager set-default VERSION
+  kinetix-kernel-manager cleanup-old
+  kinetix-kernel-manager blacklist MODULE
+  kinetix-kernel-manager rebuild-dkms
+  kinetix-kernel-manager menu
+  kinetix-kernel-manager --help
+EOF
+}
+
+list_kernels() {
+  echo "== Installed kernel packages =="
+  dpkg -l 'linux-image-*' 2>/dev/null | awk '/^ii/{print $2, $3}' || echo "(none)"
+  echo
+  echo "== Available flavors =="
+  apt-cache search '^linux-image-' 2>/dev/null | grep -E 'amd64|rt-amd64|cloud-amd64' | head -n 10
+}
+
+running_kernel() {
+  echo "Running: $(uname -r)"
+}
+
+install_flavor() {
+  case "$1" in
+    amd64)        sudo apt update && sudo apt install -y linux-image-amd64 linux-headers-amd64 ;;
+    rt-amd64)     sudo apt update && sudo apt install -y linux-image-rt-amd64 linux-headers-rt-amd64 ;;
+    cloud-amd64)  sudo apt update && sudo apt install -y linux-image-cloud-amd64 linux-headers-cloud-amd64 ;;
+    *) echo "Unknown flavor: $1" >&2; exit 2 ;;
+  esac
+  echo "$1 kernel installed. Reboot to use it."
+}
+
+cleanup_old() {
+  local current; current="$(uname -r)"
+  local removed=0
+  for kver in $(dpkg -l 'linux-image-*' 2>/dev/null | awk '/^ii/{print $2" "$3}' | awk '{print $1}' | sed 's/linux-image-//' | grep -v amd64 | sort -u); do
+    [[ "linux-image-$kver" == "linux-image-$current" ]] && continue
+    sudo apt-get purge -y "linux-image-$kver" "linux-headers-$kver" 2>/dev/null && removed=$((removed+1))
+  done
+  echo "Removed $removed old kernel package sets. Current: $current"
+  sudo apt-get -y autoremove
+}
+
+blacklist_module() {
+  echo "blacklist $1" | sudo tee /etc/modprobe.d/kinetix-blacklist-$1.conf >/dev/null
+  echo "blacklisted $1 (takes effect after reboot; or run 'sudo modprobe -r $1')."
+}
+
+rebuild_dkms() {
+  sudo dkms autoinstall
+  echo "DKMS modules rebuilt for the current kernel."
+}
+
+case "${1:-list}" in
+  list) list_kernels ;;
+  running) running_kernel ;;
+  install) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; install_flavor "$2" ;;
+  set-default)
+    # GRUB_DEFAULT by version; simplification: pick the most recent matching entry.
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    sudo sed -i "s/^GRUB_DEFAULT=.*/GRUB_DEFAULT=\"$2\"/" /etc/default/grub
+    sudo update-grub
+    echo "GRUB default set to '$2'."
+    ;;
+  cleanup-old) cleanup_old ;;
+  blacklist) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; blacklist_module "$2" ;;
+  rebuild-dkms) rebuild_dkms ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+    { list_kernels; echo; running_kernel; } > "$tmp" 2>&1
+    kdialog --title "$APP" --textbox "$tmp" 700 500
+    choice="$(kdialog --title "$APP" --menu "Action" \
+      install-amd64     "Install standard amd64 kernel" \
+      install-rt        "Install real-time (rt-amd64) kernel" \
+      install-cloud     "Install cloud (cloud-amd64) kernel" \
+      cleanup-old       "Remove old kernels (keeps current)" \
+      rebuild-dkms      "Rebuild DKMS modules for current kernel" \
+      blacklist          "Blacklist a kernel module")" || exit 0
+    case "$choice" in
+      install-amd64) install_flavor amd64 ;;
+      install-rt)    install_flavor rt-amd64 ;;
+      install-cloud) install_flavor cloud-amd64 ;;
+      cleanup-old)   cleanup_old ;;
+      rebuild-dkms)  rebuild_dkms ;;
+      blacklist)
+        mod="$(kdialog --title "Module name" --inputbox "Kernel module to blacklist:" "")" || exit 0
+        blacklist_module "$mod"
+        ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
