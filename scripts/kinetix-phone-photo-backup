@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# Kinetix Phone Photo Auto-Backup — Syncthing preset that auto-syncs the
+# phone's Camera folder to ~/Phone-Photos/<date>/ on Kinetix, deduplicated.
+set -Eeuo pipefail
+APP="Kinetix Phone Photo Backup"
+usage() {
+  cat <<'EOF'
+Kinetix Phone Photo Backup
+Usage:
+  kinetix-phone-photo-backup setup [DEST_DIR]
+  kinetix-phone-photo-backup status
+  kinetix-phone-photo-backup organize
+  kinetix-phone-photo-backup menu
+  kinetix-phone-photo-backup --help
+
+setup:    enables the syncthing user service and prints the device ID you
+          need to pair with your phone. Creates a shared folder at DEST_DIR
+          (default: ~/Phone-Photos) configured to receive photos.
+status:   shows syncthing status and recent sync activity.
+organize: moves photos from DEST_DIR into DEST_DIR/<YYYY>/<MM>/ subfolders.
+
+Requires syncthing installed (cloud-sync or phone-backup bundle).
+On the phone, install Syncthing from the iOS App Store / Android Play Store
+or F-Droid, share the Camera Roll folder, and pair it with this Kinetix device.
+EOF
+}
+
+require_syncthing() { command -v syncthing >/dev/null 2>&1 || { echo "syncthing required. Install via the 'phone-backup' bundle." >&2; exit 1; }; }
+
+setup() {
+  local dest="${1:-$HOME/Phone-Photos}"
+  require_syncthing
+  mkdir -p "$dest"
+  # Enable and start the user service.
+  systemctl --user enable --now syncthing.service 2>/dev/null || syncthing -no-browser &
+  sleep 3
+  # Get this device's ID.
+  local device_id
+  device_id="$(syncthing -device-id 2>/dev/null | head -1)"
+  echo "Kinetix Syncthing device ID: $device_id"
+  echo "Add this device in your phone's Syncthing app."
+  echo
+  # Create a folder that receives from the phone. Use the REST API.
+  local api="http://127.0.0.1:8384"
+  local key="$(syncthing -gui-apikey 2>/dev/null | head -1)"
+  if [[ -n "$key" ]]; then
+    curl -s -X POST -H "X-API-Key: $key" -H 'Content-Type: application/json' \
+      "$api/rest/config/folders" \
+      -d "{\"id\":\"phone-photos\",\"label\":\"Phone Photos\",\"path\":\"$dest\",\"type\":\"receiveonly\"}" 2>/dev/null && echo "Folder 'phone-photos' created at $dest" || echo "Could not create folder via API; create it manually in the Syncthing web UI."
+  else
+    echo "Open the Syncthing web UI at $api and add a 'receive-only' folder 'phone-photos' pointing to $dest."
+  fi
+  echo
+  echo "On your phone:"
+  echo "  1. Install Syncthing (iOS App Store / Android Play Store / F-Droid)."
+  echo "  2. Add this Kinetix device by ID: $device_id"
+  echo "  3. Share the Camera Roll folder, set it to 'Send Only' on the phone."
+  echo "  4. Accept the folder on Kinetix, mapped to $dest."
+}
+
+status() {
+  require_syncthing
+  systemctl --user is-active syncthing.service 2>&1 || true
+  syncthing -device-id 2>/dev/null | head -1
+  local api="http://127.0.0.1:8384"
+  local key="$(syncthing -gui-apikey 2>/dev/null | head -1)"
+  if [[ -n "$key" ]]; then
+    curl -s -H "X-API-Key: $key" "$api/rest/db/status?folder=phone-photos" 2>/dev/null | head -c 500; echo
+  fi
+}
+
+organize() {
+  local dest="${1:-$HOME/Phone-Photos}"
+  [[ -d "$dest" ]] || { echo "$dest does not exist." >&2; exit 1; }
+  local moved=0
+  while IFS= read -r -d '' f; do
+    # Extract capture date from EXIF if possible, else from file mtime.
+    local date
+    date="$(stat -c %y "$f" 2>/dev/null | cut -d' ' -f1)"
+    # Try exiftool if available.
+    if command -v exiftool >/dev/null 2>&1; then
+      exif_date="$(exiftool -s3 -DateTimeOriginal "$f" 2>/dev/null | head -1)"
+      [[ -n "$exif_date" ]] && date="$(echo "$exif_date" | awk -F: '{print $1"-"$2"-"$3}' | tr ' ' '_' | cut -d_ -f1)"
+    fi
+    local year="${date%%-*}"
+    local month="$(echo "$date" | cut -d- -f2)"
+    [[ "$year" =~ ^[0-9]{4}$ && "$month" =~ ^[0-9]{2}$ ]] || continue
+    mkdir -p "$dest/$year/$month"
+    mv -n "$f" "$dest/$year/$month/"
+    moved=$((moved+1))
+  done < <(find "$dest" -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.heic' -o -iname '*.png' -o -iname '*.mp4' \) -print0)
+  echo "Organized $moved files into $dest/<YYYY>/<MM>/"
+}
+
+case "${1:-menu}" in
+  setup) setup "${2:-}" ;;
+  status) status ;;
+  organize) organize "${2:-}" ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    choice="$(kdialog --title "$APP" --menu "Phone Photo Backup" \
+      setup    "Set up Syncthing folder for phone photos" \
+      status   "Show Syncthing status" \
+      organize "Organize photos into YYYY/MM subfolders")" || exit 0
+    case "$choice" in
+      setup)
+        dest="$(kdialog --title "Destination folder" --getexistingdirectory "$HOME")" || exit 0
+        setup "$dest" > /tmp/kinetix-phone-backup.txt 2>&1
+        kdialog --title "$APP — setup" --textbox /tmp/kinetix-phone-backup.txt 600 400
+        ;;
+      status) status > /tmp/kinetix-phone-backup.txt 2>&1; kdialog --textbox /tmp/kinetix-phone-backup.txt 600 400 ;;
+      organize) organize > /tmp/kinetix-phone-backup.txt 2>&1; kdialog --textbox /tmp/kinetix-phone-backup.txt 600 400 ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

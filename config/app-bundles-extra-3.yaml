@@ -1,0 +1,14 @@
+# Kinetix OS — file sharing and phone backup bundles (Expansion Pack Part 3)
+# Extends app-bundles-extra-2.yaml with cross-device bundles.
+
+bundles:
+  file-sharing:
+    description: "AirDrop-like local file sharing (LocalSend) and Warpinator. Cross-platform (iOS/Android/Windows/macOS/Linux)."
+    license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks."
+    packages: [warpinator]
+    flatpak: [app.localsend.localsend_app]
+
+  phone-backup:
+    description: "Phone photo auto-backup via Syncthing. Pairs with the cloud-sync bundle; presets are configured via kinetix-phone-photo-backup."
+    license_note: "Licences vary by package; inspect /usr/share/doc/<package>/copyright for Debian packages and upstream app metadata for Flatpaks."
+    packages: [syncthing, sqlite3, jq]
