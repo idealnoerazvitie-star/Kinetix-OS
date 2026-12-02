@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# Kinetix Software Source Manager — GUI for APT sources.list, Flatpak
+# remotes, and (if installed) Snap channels. Add/remove/enable/disable
+# with safety checks, duplicate detection, restore-defaults.
+set -Eeuo pipefail
+APP="Kinetix Software Sources"
+usage() {
+  cat <<'EOF'
+Kinetix Software Source Manager
+Usage:
+  kinetix-sources list
+  kinetix-sources add-apt NAME URL DISTRIBUTION COMPONENTS
+  kinetix-sources remove-apt NAME
+  kinetix-sources add-flatpak NAME URL
+  kinetix-sources remove-flatpak NAME
+  kinetix-sources restore-defaults
+  kinetix-sources menu
+  kinetix-sources --help
+EOF
+}
+
+list_sources() {
+  echo "== APT sources =="
+  grep -vE '^#|^$' /etc/apt/sources.list 2>/dev/null | head -n 20 || echo "(empty)"
+  for f in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+    [[ -f "$f" ]] || continue
+    echo "-- $f --"
+    grep -vE '^#|^$' "$f" 2>/dev/null | head -n 10
+  done
+  echo
+  echo "== Flatpak remotes =="
+  command -v flatpak >/dev/null 2>&1 && flatpak remotes 2>/dev/null || echo "(flatpak not installed)"
+  echo
+  echo "== Snap channels =="
+  snap version 2>/dev/null | head -n 1 || echo "(snap not installed)"
+}
+
+add_apt() {
+  local name="$1" url="$2" distro="$3" comps="$4"
+  # Safety check: is this an HTTPS URL?
+  [[ "$url" == https://* ]] || [[ "$url" == file://* ]] || [[ "$url" == http://* ]] || { echo "URL must start with http(s):// or file://" >&2; exit 2; }
+  # Duplicate detection.
+  grep -qr "${url#*://}" /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null && { echo "Source already exists." >&2; exit 1; }
+  echo "deb $url $distro $comps" | sudo tee /etc/apt/sources.list.d/$name.list >/dev/null
+  sudo apt update
+  echo "APT source '$name' added."
+}
+
+remove_apt() {
+  local name="$1"
+  sudo rm -f "/etc/apt/sources.list.d/$name.list" "/etc/apt/sources.list.d/$name.sources"
+  sudo apt update
+  echo "APT source '$name' removed."
+}
+
+add_flatpak() {
+  local name="$1" url="$2"
+  command -v flatpak >/dev/null 2>&1 || { echo "flatpak not installed." >&2; exit 1; }
+  flatpak remote-add --if-not-exists "$name" "$url"
+  echo "Flatpak remote '$name' added."
+}
+
+remove_flatpak() {
+  local name="$1"
+  command -v flatpak >/dev/null 2>&1 || exit 0
+  flatpak remote-delete "$name" 2>/dev/null && echo "Flatpak remote '$name' removed." || echo "Remote not found."
+}
+
+restore_defaults() {
+  kdialog --warningyesno "This removes all custom sources and restores Debian Trixie defaults. Continue?" 2>/dev/null || read -rp "Type YES to continue: " c
+  [[ "$c" == "YES" || -z "$c" ]] || exit 0
+  sudo rm -f /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources
+  echo 'deb http://deb.debian.org/debian trixie main contrib non-free non-free-firmware' | sudo tee /etc/apt/sources.list >/dev/null
+  echo 'deb http://deb.debian.org/debian trixie-updates main contrib non-free non-free-firmware' | sudo tee -a /etc/apt/sources.list >/dev/null
+  echo 'deb http://security.debian.org/debian-security trixie-security main contrib non-free non-free-firmware' | sudo tee -a /etc/apt/sources.list >/dev/null
+  sudo apt update
+  echo "APT sources restored to Debian Trixie defaults."
+}
+
+case "${1:-list}" in
+  list) list_sources ;;
+  add-apt) shift; add_apt "$@" ;;
+  remove-apt) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; remove_apt "$2" ;;
+  add-flatpak) shift; add_flatpak "$@" ;;
+  remove-flatpak) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; remove_flatpak "$2" ;;
+  restore-defaults) restore_defaults ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+    list_sources > "$tmp" 2>&1
+    kdialog --title "$APP" --textbox "$tmp" 800 600
+    choice="$(kdialog --title "$APP" --menu "Action" \
+      add-apt       "Add an APT source" \
+      remove-apt    "Remove an APT source" \
+      add-flatpak   "Add a Flatpak remote" \
+      remove-flatpak "Remove a Flatpak remote" \
+      restore       "Restore Debian defaults (DANGER)")" || exit 0
+    case "$choice" in
+      add-apt)
+        name="$(kdialog --title "Source name (no spaces)" --inputbox "e.g. myrepo:" "")" || exit 0
+        url="$(kdialog --title "URL" --inputbox "e.g. https://repo.example.com/debian:" "")" || exit 0
+        distro="$(kdialog --title "Distribution" --inputbox "e.g. trixie:" "trixie")" || exit 0
+        comps="$(kdialog --title "Components" --inputbox "e.g. main contrib:" "main")" || exit 0
+        add_apt "$name" "$url" "$distro" "$comps"
+        ;;
+      remove-apt)
+        name="$(kdialog --title "Source name" --inputbox "e.g. myrepo:" "")" || exit 0
+        remove_apt "$name"
+        ;;
+      add-flatpak)
+        name="$(kdialog --title "Remote name" --inputbox "e.g. flathub:" "")" || exit 0
+        url="$(kdialog --title "URL" --inputbox "e.g. https://flathub.org/repo/:" "")" || exit 0
+        add_flatpak "$name" "$url"
+        ;;
+      remove-flatpak)
+        name="$(kdialog --title "Remote name" --inputbox "e.g. flathub:" "")" || exit 0
+        remove_flatpak "$name"
+        ;;
+      restore) restore_defaults ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

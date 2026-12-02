@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# Kinetix AppImage Manager — AppImageLauncher equivalent: AppImages in
+# ~/Applications auto-integrate with the menu, update checker, one-click
+# uninstall.
+set -Eeuo pipefail
+APP="Kinetix AppImage Manager"
+usage() {
+  cat <<'EOF'
+Kinetix AppImage Manager
+Usage:
+  kinetix-appimage list
+  kinetix-appimage integrate FILE   # extract .desktop + icon, register
+  kinetix-appimage remove NAME
+  kinetix-appimage check-updates
+  kinetix-appimage menu
+  kinetix-appimage --help
+
+AppImages dropped in ~/Applications/ are auto-integrated if this script
+is called with 'integrate'. A udev rule / file manager hook can call it
+automatically (out of scope here).
+EOF
+}
+
+app_dir="$HOME/Applications"
+menu_dir="$HOME/.local/share/applications"
+icon_dir="$HOME/.local/share/icons/hicolor/256x256/apps"
+mkdir -p "$app_dir" "$menu_dir" "$icon_dir"
+
+list_appimages() {
+  for f in "$app_dir"/*.AppImage; do
+    [[ -f "$f" ]] || continue
+    name="$(basename "$f" .AppImage)"
+    integrated="no"
+    [[ -f "$menu_dir/$name.desktop" ]] && integrated="yes"
+    printf '  [%s] %s\n' "$integrated" "$name"
+  done
+}
+
+integrate() {
+  local f="$1"
+  [[ -f "$f" ]] || { echo "File not found: $f" >&2; exit 1; }
+  command -v file >/dev/null 2>&1 || { echo "file required." >&2; exit 1; }
+  [[ "$(file -b "$f")" == *ELF* ]] || { echo "Not an ELF executable: $f" >&2; exit 1; }
+  local name; name="$(basename "$f" .AppImage)"
+  # Make executable.
+  chmod +x "$f"
+  # Extract the AppImage's .desktop and icon if possible.
+  local tmpdir; tmpdir="$(mktemp -d)"; trap 'rm -rf "$tmpdir"' RETURN
+  "$f" --appimage-extract '*.desktop' 2>/dev/null && cp "$tmpdir/squashfs-root"/*.desktop "$menu_dir/$name.desktop" 2>/dev/null || true
+  "$f" --appimage-extract '*.png' 2>/dev/null && cp "$tmpdir/squashfs-root"/*.png "$icon_dir/$name.png" 2>/dev/null || true
+  # Fallback: write a minimal .desktop.
+  if [[ ! -f "$menu_dir/$name.desktop" ]]; then
+    cat > "$menu_dir/$name.desktop" <<EOF
+[Desktop Entry]
+Name=$name
+Exec=$f
+Icon=$name
+Terminal=false
+Type=Application
+Categories=Utility;
+EOF
+  fi
+  # Fix the Exec= line to point to the AppImage.
+  sed -i "s|^Exec=.*|Exec=$f|" "$menu_dir/$name.desktop"
+  kbuildsycoca6 2>/dev/null || true
+  echo "$name integrated. Find it in the application menu."
+}
+
+remove() {
+  local name="$1"
+  rm -f "$app_dir/$name.AppImage" "$menu_dir/$name.desktop" "$icon_dir/$name.png"
+  kbuildsycoca6 2>/dev/null || true
+  echo "$name removed."
+}
+
+check_updates() {
+  # AppImages don't have a standard update mechanism; appimageupdate exists
+  # for AppImages built with the update information embedded.
+  command -v AppImageUpdate >/dev/null 2>&1 || { echo "AppImageUpdate not installed. Install via Flatpak: com.github.AppImageUpdate"; return 1; }
+  for f in "$app_dir"/*.AppImage; do
+    [[ -f "$f" ]] || continue
+    echo "Checking $(basename "$f")..."
+    AppImageUpdate "$f" 2>&1 | head -n 5 || true
+  done
+}
+
+case "${1:-list}" in
+  list) list_appimages ;;
+  integrate) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; integrate "$2" ;;
+  remove) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; remove "$2" ;;
+  check-updates) check_updates ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+    list_appimages > "$tmp" 2>&1
+    kdialog --title "$APP" --textbox "$tmp" 600 400
+    choice="$(kdialog --title "$APP" --menu "Action" \
+      integrate "Integrate an AppImage" \
+      remove    "Remove an AppImage" \
+      check     "Check for updates")" || exit 0
+    case "$choice" in
+      integrate)
+        f="$(kdialog --getopenfilename "$HOME" '*.AppImage|AppImage files')" || exit 0
+        # Move to ~/Applications first if not already there.
+        [[ "$(dirname "$f")" == "$app_dir" ]] || { cp "$f" "$app_dir/"; f="$app_dir/$(basename "$f")"; }
+        integrate "$f"
+        ;;
+      remove)
+        list="$(for f in "$app_dir"/*.AppImage; do [[ -f "$f" ]] && echo "$(basename "$f" .AppImage)"; done)"
+        name="$(kdialog --title "Pick AppImage" --menu "Remove" $list)" || exit 0
+        remove "$name"
+        ;;
+      check) check_updates > "$tmp" 2>&1; kdialog --textbox "$tmp" 600 400 ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
