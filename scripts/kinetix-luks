@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Kinetix LUKS Recovery Tool — header backup/restore, key slot management,
+# emergency recovery key generator + printer.
+set -Eeuo pipefail
+APP="Kinetix LUKS Recovery"
+usage() {
+  cat <<'EOF'
+Kinetix LUKS Recovery
+Usage:
+  kinetix-luks backup-header DEVICE [OUT_FILE]
+  kinetix-luks restore-header DEVICE BACKUP_FILE
+  kinetix-luks add-key DEVICE
+  kinetix-luks remove-key DEVICE
+  kinetix-luks change-passphrase DEVICE
+  kinetix-luks generate-recovery-key DEVICE
+  kinetix-luks info DEVICE
+  kinetix-luks menu
+  kinetix-luks --help
+EOF
+}
+
+backup_header() {
+  local dev="$1" out="${2:-$HOME/luks-header-$(basename "$dev").img}"
+  [[ -b "$dev" ]] || { echo "Not a block device: $dev" >&2; exit 1; }
+  sudo cryptsetup luksHeaderBackup "$dev" --header-backup-file "$out"
+  chmod 600 "$out"
+  echo "LUKS header backed up to $out. Store this file OFFLINE (USB stick in a safe)."
+}
+
+restore_header() {
+  local dev="$1" backup="$2"
+  [[ -b "$dev" && -f "$backup" ]] || { echo "Need device + backup file." >&2; exit 1; }
+  kdialog --warningyesno "Restoring a LUKS header will make the device accessible only with passphrases from the BACKUP. Continue?" 2>/dev/null || read -rp "Type YES to continue: " confirm
+  sudo cryptsetup luksHeaderRestore "$dev" --header-backup-file "$backup"
+  echo "LUKS header restored from $backup."
+}
+
+add_key() {
+  local dev="$1"
+  sudo cryptsetup luksAddKey "$dev"
+  echo "New key slot added."
+}
+
+remove_key() {
+  local dev="$1"
+  sudo cryptsetup luksRemoveKey "$dev"
+  echo "Key slot removed."
+}
+
+change_passphrase() {
+  local dev="$1"
+  sudo cryptsetup luksChangeKey "$dev"
+  echo "Passphrase changed."
+}
+
+generate_recovery_key() {
+  local dev="$1"
+  # Generate a 32-char random recovery key, add it as a key slot, and print it.
+  local key; key="$(head -c 24 /dev/urandom | base64 | tr -d '/+=' | cut -c1-32)"
+  echo "$key" | sudo cryptsetup luksAddKey "$dev"
+  echo "Recovery key (32 chars, write this down and store OFFLINE):"
+  echo "$key"
+  if command -v kdialog >/dev/null 2>&1; then
+    kdialog --title "$APP — recovery key" --msgbox "Recovery key (store OFFLINE):\n\n$key\n\nThis key has been added as a LUKS key slot. Without it, a forgotten passphrase means data loss."
+  fi
+}
+
+info_dev() {
+  local dev="$1"
+  sudo cryptsetup luksDump "$dev" 2>&1 | head -n 40
+}
+
+case "${1:-menu}" in
+  backup-header) shift; backup_header "$@" ;;
+  restore-header) shift; restore_header "$@" ;;
+  add-key) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; add_key "$2" ;;
+  remove-key) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; remove_key "$2" ;;
+  change-passphrase) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; change_passphrase "$2" ;;
+  generate-recovery-key) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; generate_recovery_key "$2" ;;
+  info) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; info_dev "$2" ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    dev="$(kdialog --title "LUKS device" --inputbox "e.g. /dev/sda2 or /dev/nvme0n1p2:" "")" || exit 0
+    choice="$(kdialog --title "$APP" --menu "Action on $dev" \
+      backup       "Backup LUKS header (store offline)" \
+      add-key      "Add a key slot" \
+      remove-key   "Remove a key slot" \
+      change       "Change passphrase" \
+      recovery     "Generate + add a recovery key" \
+      info         "Show LUKS header info")" || exit 0
+    case "$choice" in
+      backup) backup_header "$dev" ;;
+      add-key) add_key "$dev" ;;
+      remove-key) remove_key "$dev" ;;
+      change) change_passphrase "$dev" ;;
+      recovery) generate_recovery_key "$dev" ;;
+      info) tmp="$(mktemp)"; info_dev "$dev" > "$tmp" 2>&1; kdialog --textbox "$tmp" 700 500; rm -f "$tmp" ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

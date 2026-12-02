@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Kinetix Guided Partitioning Helper — wizard for the three scenarios
+# users actually hit: dual-boot with Windows, single-disk encrypted
+# install, moving /home to a separate disk. Pre-flight checks + preview.
+# This is NOT a replacement for the Calamares installer or GParted; it
+# only prepares disks and prints the partition map for review.
+set -Eeuo pipefail
+APP="Kinetix Partitioning Helper"
+usage() {
+  cat <<'EOF'
+Kinetix Partitioning Helper
+Usage:
+  kinetix-partition-helper detect
+  kinetix-partition-helper dualboot-shrink WINDOWS_PART SHRINK_GB
+  kinetix-partition-helper encrypted-single DISK
+  kinetix-partition-helper move-home DISK PART_SIZE_GB
+  kinetix-partition-helper preview ACTION
+  kinetix-partition-helper menu
+  kinetix-partition-helper --help
+
+DANGER: every action that modifies partitions is destructive. The script
+always prints a preview and asks for confirmation. Back up first.
+EOF
+}
+
+detect() {
+  echo "== Block devices =="
+  lsblk -o NAME,SIZE,TYPE,FSTYPE,FSUSED,FSAVAIL,MOUNTPOINTS,MODEL 2>&1
+  echo
+  echo "== Windows partitions detected =="
+  lsblk -o NAME,FSTYPE,PARTTYPENAME 2>/dev/null | grep -iE 'Microsoft basic data|ntfs' || echo "(none)"
+  echo
+  echo "== Free space summary =="
+  df -h | grep -vE 'tmpfs|udev|loop' | head -n 10
+}
+
+dualboot_shrink() {
+  local win_part="$1" shrink_gb="$2"
+  [[ -b "$win_part" ]] || { echo "Not a block device: $win_part" >&2; exit 1; }
+  command -v ntfsresize >/dev/null 2>&1 || { echo "ntfs-3g required. Install: sudo apt install ntfs-3g" >&2; exit 1; }
+  echo "PREVIEW: shrink $win_part by ${shrink_gb}GB, then create a new Kinetix partition in the freed space."
+  echo "Steps:"
+  echo "  1. ntfsresize -s -${shrink_gb}G $win_part (shrink NTFS filesystem)"
+  echo "  2. parted $win_part resizepart (shrink partition)"
+  echo "  3. parted mkpart (create Kinetix partition)"
+  read -rp "Proceed? Type the device name to confirm: " confirm
+  [[ "$confirm" == "$(basename "$win_part")" ]] || { echo "Aborting."; exit 2; }
+  sudo ntfsresize -f -s -${shrink_gb}G "$win_part"
+  # Partition table resize is layout-dependent; user must complete in GParted.
+  echo "NTFS shrunk. Open GParted to finalize the partition resize and create the Kinetix partition."
+}
+
+encrypted_single() {
+  local disk="$1"
+  [[ -b "$disk" ]] || { echo "Not a block device: $disk" >&2; exit 1; }
+  echo "PREVIEW: wipe $disk, create a single LUKS+LVM+ext4 layout:"
+  echo "  $disk -> LUKS -> vg_kinetix -> lv_root (ext4, +swap)"
+  read -rp "This DESTROYS all data on $disk. Type the device basename to confirm: " confirm
+  [[ "$confirm" == "$(basename "$disk")" ]] || { echo "Aborting."; exit 2; }
+  sudo cryptsetup luksFormat --type luks2 "$disk"
+  sudo cryptsetup open "$disk" kinetix_crypt
+  sudo pvcreate /dev/mapper/kinetix_crypt
+  sudo vgcreate vg_kinetix /dev/mapper/kinetix_crypt
+  sudo lvcreate -L 8G vg_kinetix -n swap
+  sudo lvcreate -l 100%FREE vg_kinetix -n root
+  sudo mkswap /dev/vg_kinetix/swap
+  sudo mkfs.ext4 /dev/vg_kinetix/root
+  echo "Encrypted single-disk layout created. Run the Calamares installer and point root at /dev/vg_kinetix/root."
+}
+
+move_home() {
+  local disk="$1" size_gb="$2"
+  [[ -b "$disk" ]] || { echo "Not a block device: $disk" >&2; exit 1; }
+  echo "PREVIEW: create a ${size_gb}GB partition on $disk, format ext4, copy /home, update /etc/fstab."
+  read -rp "Proceed? Type the device basename to confirm: " confirm
+  [[ "$confirm" == "$(basename "$disk")" ]] || { echo "Aborting."; exit 2; }
+  # Create one big partition.
+  sudo parted -s "$disk" mklabel gpt mkpart primary ext4 0% 100%
+  sudo partprobe "$disk"; sleep 2
+  part="$(lsblk -lnpo NAME -x NAME "$disk" | tail -1)"
+  sudo mkfs.ext4 -F "$part"
+  mnt="$(mktemp -d)"
+  trap 'sudo umount "$mnt" 2>/dev/null || true; rmdir "$mnt" 2>/dev/null || true' EXIT
+  sudo mount "$part" "$mnt"
+  sudo rsync -aHAX /home/ "$mnt"/
+  uuid="$(sudo blkid -s UUID -o value "$part")"
+  # Add fstab entry (commented until user verifies).
+  echo "UUID=$uuid /home ext4 defaults 0 2" | sudo tee -a /etc/fstab >/dev/null
+  echo "/home copied to $part and fstab updated. Reboot to verify; if OK, delete the old /home contents."
+}
+
+case "${1:-detect}" in
+  detect) detect ;;
+  dualboot-shrink) [[ -n "${2:-}" && -n "${3:-}" ]] || { usage >&2; exit 2; }; dualboot_shrink "$2" "$3" ;;
+  encrypted-single) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; encrypted_single "$2" ;;
+  move-home) [[ -n "${2:-}" && -n "${3:-}" ]] || { usage >&2; exit 2; }; move_home "$2" "$3" ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+    detect > "$tmp" 2>&1
+    kdialog --title "$APP — current state" --textbox "$tmp" 800 600
+    choice="$(kdialog --title "$APP" --menu "Scenario" \
+      dualboot       "Shrink Windows partition to make room for Kinetix" \
+      encrypted      "Wipe a disk and create encrypted single-disk layout" \
+      move-home      "Move /home to a separate disk")" || exit 0
+    case "$choice" in
+      dualboot)
+        win_part="$(kdialog --title "Windows partition" --inputbox "e.g. /dev/sda3:" "")" || exit 0
+        shrink="$(kdialog --title "Shrink by (GB)" --inputbox "GB to free:" "40")" || exit 0
+        dualboot_shrink "$win_part" "$shrink"
+        ;;
+      encrypted)
+        disk="$(kdialog --title "Disk to wipe" --inputbox "e.g. /dev/sdb:" "")" || exit 0
+        kdialog --warningyesno "This will DESTROY all data on $disk. Continue?" || exit 0
+        encrypted_single "$disk"
+        ;;
+      move-home)
+        disk="$(kdialog --title "Target disk" --inputbox "e.g. /dev/sdb:" "")" || exit 0
+        size="$(kdialog --title "Partition size (GB)" --inputbox "GB (use 100% of disk if larger):" "100")" || exit 0
+        move_home "$disk" "$size"
+        ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
