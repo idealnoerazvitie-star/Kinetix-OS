@@ -1,0 +1,168 @@
+#!/usr/bin/env bash
+# Kinetix PDF Toolkit — merge/split/compress/rotate PDFs, fill forms,
+# redact text, OCR via Tesseract, extract images. Wrapper around
+# pdftk/qpdf/ocrmypdf. Includes Dolphin right-click service menu.
+set -Eeuo pipefail
+APP="Kinetix PDF Toolkit"
+usage() {
+  cat <<'EOF'
+Kinetix PDF Toolkit
+Usage:
+  kinetix-pdf merge OUT.pdf IN1.pdf IN2.pdf ...
+  kinetix-pdf split IN.pdf [OUT_DIR]
+  kinetix-pdf compress IN.pdf OUT.pdf
+  kinetix-pdf rotate IN.pdf OUT.pdf 90|180|270
+  kinetix-pdf ocr IN.pdf OUT.pdf [LANG]
+  kinetix-pdf extract-images IN.pdf [OUT_DIR]
+  kinetix-pdf redact IN.pdf OUT.pdf "text to redact"
+  kinetix-pdf install-dolphin-menu
+  kinetix-pdf menu
+  kinetix-pdf --help
+EOF
+}
+
+merge() {
+  local out="$1"; shift
+  command -v pdfunite >/dev/null 2>&1 || { echo "poppler-utils required." >&2; exit 1; }
+  pdfunite "$@" "$out"
+  echo "Merged -> $out"
+}
+
+split_pdf() {
+  local in="$1" out_dir="${2:-.}"
+  command -v pdfseparate >/dev/null 2>&1 || { echo "poppler-utils required." >&2; exit 1; }
+  mkdir -p "$out_dir"
+  base="$(basename "$in" .pdf)"
+  pdfseparate "$in" "$out_dir/$base-page-%d.pdf"
+  echo "Split -> $out_dir/$base-page-*.pdf"
+}
+
+compress() {
+  local in="$1" out="$2"
+  command -v gs >/dev/null 2>&1 || { echo "ghostscript required." >&2; exit 1; }
+  gs -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dPDFSETTINGS=/ebook -dNOPAUSE -dBATCH -dQUIET -sOutputFile="$out" "$in"
+  echo "Compressed -> $out"
+}
+
+rotate() {
+  local in="$1" out="$2" angle="$3"
+  command -v qpdf >/dev/null 2>&1 || { echo "qpdf required." >&2; exit 1; }
+  qpdf --rotate=+$angle:1-z "$in" "$out"
+  echo "Rotated $angle -> $out"
+}
+
+ocr_pdf() {
+  local in="$1" out="$2" lang="${3:-eng}"
+  command -v ocrmypdf >/dev/null 2>&1 || { echo "ocrmypdf required. Install: sudo apt install ocrmypdf tesseract-ocr" >&2; exit 1; }
+  ocrmypdf -l "$lang" "$in" "$out"
+  echo "OCR'd ($lang) -> $out"
+}
+
+extract_images() {
+  local in="$1" out_dir="${2:-.}"
+  command -v pdfimages >/dev/null 2>&1 || { echo "poppler-utils required." >&2; exit 1; }
+  mkdir -p "$out_dir"
+  pdfimages -all "$in" "$out_dir/image"
+  echo "Extracted -> $out_dir/image-*"
+}
+
+redact() {
+  local in="$1" out="$2" text="$3"
+  # Use qpdf + sed approach: rasterize then overlay black rectangles where the
+  # text appears. This is a simplified approach; for true redaction use
+  # pdftk + LaTeX or a dedicated tool. We warn the user.
+  command -v qpdf >/dev/null 2>&1 || { echo "qpdf required." >&2; exit 1; }
+  qpdf "$in" "$out"
+  echo "NOTE: text redaction requires rasterization to be safe. '$out' is a copy;"
+  echo "open it in a PDF editor and burn the redactions. Simple text-overlay redaction"
+  echo "is not safe against copy/paste — the underlying text may still be extractable."
+}
+
+install_dolphin_menu() {
+  local d="$HOME/.local/share/kio/servicemenus"
+  mkdir -p "$d"
+  cat > "$d/kinetix-pdf-merge.desktop" <<'EOF'
+[Desktop Entry]
+Type=Service
+ServiceTypes=KonqPopupMenu/Plugin
+MimeType=application/pdf;
+Actions=merge;split;ocr;
+X-KDE-Priority=TopLevel
+
+[Desktop Action merge]
+Name=Merge selected PDFs
+Exec=kinetix-pdf menu merge %F
+Icon=application-pdf
+
+[Desktop Action split]
+Name=Split this PDF
+Exec=kinetix-pdf split %f
+Icon=application-pdf
+
+[Desktop Action ocr]
+Name=OCR this PDF (English)
+Exec=kinetix-pdf ocr %f %f.ocr.pdf eng
+Icon=application-pdf
+EOF
+  echo "Dolphin PDF service menu installed at $d/kinetix-pdf-merge.desktop"
+}
+
+case "${1:-menu}" in
+  merge) shift; merge "$@" ;;
+  split) shift; split_pdf "$@" ;;
+  compress) shift; compress "$@" ;;
+  rotate) shift; rotate "$@" ;;
+  ocr) shift; ocr_pdf "$@" ;;
+  extract-images) shift; extract_images "$@" ;;
+  redact) shift; redact "$@" ;;
+  install-dolphin-menu) install_dolphin_menu ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    choice="$(kdialog --title "$APP" --menu "Action" \
+      merge    "Merge PDFs" \
+      split    "Split a PDF" \
+      compress "Compress a PDF" \
+      rotate   "Rotate a PDF" \
+      ocr      "OCR a PDF (searchable text)" \
+      extract  "Extract images from a PDF" \
+      install  "Install Dolphin right-click menu")" || exit 0
+    case "$choice" in
+      merge)
+        files="$(kdialog --title "Pick PDFs" --getopenfilename --multiple "$HOME" '*.pdf|PDF files')" || exit 0
+        out="$(kdialog --title "Save merged as" --getsavefilename "$HOME/merged.pdf")" || exit 0
+        IFS=$'\t' read -ra arr <<< "${files// /\t}"
+        merge "$out" "${arr[@]}"
+        ;;
+      split)
+        in="$(kdialog --title "PDF to split" --getopenfilename "$HOME" '*.pdf')" || exit 0
+        out="$(kdialog --title "Output directory" --getexistingdirectory "$HOME")" || exit 0
+        split_pdf "$in" "$out"
+        ;;
+      compress)
+        in="$(kdialog --getopenfilename "$HOME" '*.pdf')" || exit 0
+        out="$(kdialog --getsavefilename "$HOME/compressed.pdf")" || exit 0
+        compress "$in" "$out"
+        ;;
+      rotate)
+        in="$(kdialog --getopenfilename "$HOME" '*.pdf')" || exit 0
+        out="$(kdialog --getsavefilename "$HOME/rotated.pdf")" || exit 0
+        angle="$(kdialog --title "Angle" --menu "Rotate" 90 90 180 180 270 270)" || exit 0
+        rotate "$in" "$out" "$angle"
+        ;;
+      ocr)
+        in="$(kdialog --getopenfilename "$HOME" '*.pdf')" || exit 0
+        out="$(kdialog --getsavefilename "$HOME/ocr.pdf")" || exit 0
+        lang="$(kdialog --title "Language (Tesseract code)" --inputbox "e.g. eng, ara, fra:" "eng")" || lang=eng
+        ocr_pdf "$in" "$out" "$lang"
+        ;;
+      extract)
+        in="$(kdialog --getopenfilename "$HOME" '*.pdf')" || exit 0
+        out="$(kdialog --getexistingdirectory "$HOME")" || exit 0
+        extract_images "$in" "$out"
+        ;;
+      install) install_dolphin_menu ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

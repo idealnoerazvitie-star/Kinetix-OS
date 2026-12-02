@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Kinetix OCR Helper — Tesseract wrapper: scan-to-searchable-PDF,
+# screenshot-to-text, batch OCR a folder of images.
+set -Eeuo pipefail
+APP="Kinetix OCR Helper"
+usage() {
+  cat <<'EOF'
+Kinetix OCR Helper
+Usage:
+  kinetix-ocr image IMG [LANG]            # OCR a single image, print text
+  kinetix-ocr screenshot [LANG]           # capture a region, OCR it
+  kinetix-ocr batch DIR [LANG]            # OCR all images in DIR
+  kinetix-ocr scan-to-pdf [LANG]          # scan via SANE, OCR to PDF
+  kinetix-ocr menu
+  kinetix-ocr --help
+
+Requires tesseract-ocr and (for scan-to-pdf) sane-utils + ocrmypdf.
+EOF
+}
+
+ocr_image() {
+  local img="$1" lang="${2:-eng}"
+  command -v tesseract >/dev/null 2>&1 || { echo "tesseract required." >&2; exit 1; }
+  tesseract "$img" - -l "$lang" 2>/dev/null
+}
+
+screenshot_ocr() {
+  local lang="${1:-eng}"
+  command -v spectacle >/dev/null 2>&1 || { echo "spectacle required." >&2; exit 1; }
+  local tmp; tmp="$(mktemp --suffix=.png)"; trap 'rm -f "$tmp"' EXIT
+  spectacle -r -n -o "$tmp" 2>/dev/null
+  ocr_image "$tmp" "$lang"
+}
+
+batch_ocr() {
+  local dir="$1" lang="${2:-eng}" i=0
+  [[ -d "$dir" ]] || { echo "Not a directory: $dir" >&2; exit 1; }
+  for img in "$dir"/*.png "$dir"/*.jpg "$dir"/*.jpeg "$dir"/*.tiff "$dir"/*.webp; do
+    [[ -f "$img" ]] || continue
+    echo "== $img =="
+    ocr_image "$img" "$lang"
+    echo
+    i=$((i+1))
+  done
+  echo "Processed $i images."
+}
+
+scan_to_pdf() {
+  local lang="${1:-eng}"
+  command -v scanimage >/dev/null 2>&1 || { echo "sane-utils required." >&2; exit 1; }
+  command -v ocrmypdf >/dev/null 2>&1 || { echo "ocrmypdf required." >&2; exit 1; }
+  local tmp_pdf; tmp_pdf="$(mktemp --suffix=.pdf)"
+  local out; out="$(kdialog --getsavefilename "$HOME/scan-$(date +%Y%m%d).pdf" 2>/dev/null || echo "$HOME/scan-$(date +%Y%m%d).pdf")"
+  # Scan at 300dpi to a multi-page TIFF, then to PDF, then OCR.
+  scanimage --batch --batch-prompt --format=tiff --resolution 300 -o /tmp/scan-%d.tiff 2>&1 || true
+  # Combine TIFFs into a PDF.
+  if command -v tiff2pdf >/dev/null 2>&1; then
+    tiff2pdf /tmp/scan-*.tiff -o "$tmp_pdf" 2>/dev/null || true
+  elif command -v convert >/dev/null 2>&1; then
+    convert /tmp/scan-*.tiff "$tmp_pdf" 2>/dev/null || true
+  fi
+  ocrmypdf -l "$lang" "$tmp_pdf" "$out" 2>/dev/null
+  rm -f /tmp/scan-*.tiff "$tmp_pdf"
+  echo "Scanned + OCR'd -> $out"
+}
+
+case "${1:-menu}" in
+  image) shift; ocr_image "$@" ;;
+  screenshot) shift; screenshot_ocr "$@" ;;
+  batch) shift; batch_ocr "$@" ;;
+  scan-to-pdf) shift; scan_to_pdf "$@" ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    choice="$(kdialog --title "$APP" --menu "Action" \
+      image      "OCR an image" \
+      screenshot "OCR a screen region" \
+      batch      "OCR all images in a folder" \
+      scan       "Scan + OCR to PDF")" || exit 0
+    lang="$(kdialog --title "Language (Tesseract code)" --inputbox "e.g. eng, ara, fra:" "eng")" || lang=eng
+    case "$choice" in
+      image)
+        img="$(kdialog --getopenfilename "$HOME" '*.png *.jpg *.jpeg *.tiff *.webp|Images')" || exit 0
+        tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+        ocr_image "$img" "$lang" > "$tmp"
+        kdialog --title "$APP — OCR result" --textbox "$tmp" 600 400
+        ;;
+      screenshot)
+        tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+        screenshot_ocr "$lang" > "$tmp"
+        kdialog --title "$APP — OCR result" --textbox "$tmp" 600 400
+        ;;
+      batch)
+        d="$(kdialog --getexistingdirectory "$HOME")" || exit 0
+        tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+        batch_ocr "$d" "$lang" > "$tmp" 2>&1
+        kdialog --title "$APP — batch OCR" --textbox "$tmp" 700 500
+        ;;
+      scan) scan_to_pdf "$lang" ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
