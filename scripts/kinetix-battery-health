@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Kinetix Battery Health — cycle count, wear %, charge limit toggle.
+set -Eeuo pipefail
+APP="Kinetix Battery Health"
+usage() {
+  cat <<'EOF'
+Kinetix Battery Health
+Usage:
+  kinetix-battery-health status
+  kinetix-battery-health charge-limit on|off|status
+  kinetix-battery-health --help
+
+status:        battery model, capacity, wear %, cycle count, charge limit.
+charge-limit: toggle ThinkPad charge threshold (80%) via tpacpi-bat.
+EOF
+}
+
+status() {
+  local bat
+  for bat in /sys/class/power_supply/BAT*; do
+    [[ -d "$bat" ]] || continue
+    echo "== $(basename "$bat") =="
+    echo "Model:    $(cat "$bat/manufacturer" 2>/dev/null) $(cat "$bat/model_name" 2>/dev/null)"
+    echo "Status:   $(cat "$bat/status" 2>/dev/null)"
+    e_now="$(cat "$bat/energy_now" 2>/dev/null || cat "$bat/charge_now" 2>/dev/null || echo 0)"
+    e_full="$(cat "$bat/energy_full" 2>/dev/null || cat "$bat/charge_full" 2>/dev/null || echo 0)"
+    e_design="$(cat "$bat/energy_full_design" 2>/dev/null || cat "$bat/charge_full_design" 2>/dev/null || echo 0)"
+    if [[ "$e_full" =~ ^[0-9]+$ && "$e_design" =~ ^[0-9]+$ && "$e_design" -gt 0 ]]; then
+      health_pct=$(( e_full * 100 / e_design ))
+      wear_pct=$(( 100 - health_pct ))
+      echo "Health:   ${health_pct}% (${wear_pct}% wear)"
+    fi
+    if [[ "$e_now" =~ ^[0-9]+$ && "$e_full" =~ ^[0-9]+$ && "$e_full" -gt 0 ]]; then
+      pct=$(( e_now * 100 / e_full ))
+      echo "Charge:   ${pct}%"
+    fi
+    cycles="$(cat "$bat/cycle_count" 2>/dev/null || echo unknown)"
+    echo "Cycles:   $cycles"
+  done
+  # ThinkPad threshold via tpacpi-bat
+  if command -v tpacpi-bat >/dev/null 2>&1; then
+    echo
+    echo "== ThinkPad charge threshold =="
+    sudo tpacpi-bat -s ST 1 2>/dev/null || true
+  fi
+}
+
+charge_limit() {
+  case "${1:-status}" in
+    on)
+      command -v tpacpi-bat >/dev/null 2>&1 || { echo "tpacpi-bat required for ThinkPad. Install: sudo apt install tpacpi-bat" >&2; exit 1; }
+      sudo tpacpi-bat -s ST 80 1 2>/dev/null
+      sudo tpacpi-bat -s SP 80 1 2>/dev/null
+      echo "Charge limit set to 80% (start/stop)."
+      ;;
+    off)
+      command -v tpacpi-bat >/dev/null 2>&1 || exit 0
+      sudo tpacpi-bat -s ST 0 1 2>/dev/null || true
+      sudo tpacpi-bat -s SP 100 1 2>/dev/null || true
+      echo "Charge limit removed."
+      ;;
+    status)
+      if command -v tpacpi-bat >/dev/null 2>&1; then sudo tpacpi-bat -g ST 1 2>/dev/null || true; else echo "tpacpi-bat not installed"; fi
+      ;;
+    *) echo "Unknown: $1" >&2; exit 2 ;;
+  esac
+}
+
+case "${1:-status}" in
+  status) status ;;
+  charge-limit) charge_limit "${2:-status}" ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
