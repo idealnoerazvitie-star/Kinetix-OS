@@ -4,6 +4,17 @@ name: QEMU smoke test
 # Requires a self-hosted runner tagged 'self-hosted-kvm' with KVM, OVMF,
 # live-build, debootstrap, xorriso and squashfs-tools installed.
 # Set repo variable KINETIX_QEMU_RUNNER=true to enable.
+#
+# Boot detection: SDDM does NOT write to the serial console by default,
+# so checking for 'sddm' in the serial log is unreliable. Instead we
+# check for boot-completion markers that systemd writes to the console:
+#   - "Reached target Graphical Interface" (systemd target reached)
+#   - "Welcome to" (Debian live-boot welcome banner)
+#   - "login:" (a getty on ttyS0 if the live image enables one)
+# We also pass console=ttyS0 on the kernel command line via -append so
+# the kernel logs reach the serial port. For the live image to emit a
+# 'login:' prompt on serial, /etc/systemd/system/getty@ttyS0.service.d
+# must be enabled at build time (a follow-up chroot hook).
 
 on:
   push:
@@ -41,33 +52,49 @@ jobs:
           set -e
           mkdir -p artifacts
           cp /usr/share/OVMF/OVMF_CODE.fd artifacts/OVMF_CODE.fd
+          # Use a writable copy of OVMF_VARS so UEFI variable state persists.
+          cp /usr/share/OVMF/OVMF_VARS.fd artifacts/OVMF_VARS.fd 2>/dev/null || true
+          # Boot with console=ttyS0 so kernel and systemd messages reach serial.
           qemu-system-x86_64 \
             -name kinetix-smoke \
             -machine q35,accel=kvm \
             -cpu host -smp 4 -m 4096 \
             -drive if=pflash,format=raw,readonly=on,file=artifacts/OVMF_CODE.fd \
+            -drive if=pflash,format=raw,file=artifacts/OVMF_VARS.fd \
             -cdrom "$ISO" \
             -boot d \
+            -append "console=ttyS0" \
             -netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
             -serial file:artifacts/serial.log \
             -display none \
             -pidfile artifacts/qemu.pid &
           QEMU_PID=$!
+          # Wait up to 5 minutes for any boot-completion marker.
+          # SDDM itself does not write to serial; we rely on systemd reaching
+          # the graphical target, the live-boot welcome banner, or a getty
+          # 'login:' prompt on ttyS0 (if enabled at build time).
+          BOOT_OK=0
           for i in $(seq 1 30); do
-            if grep -qi 'sddm' artifacts/serial.log 2>/dev/null; then
-              echo "Login prompt reached after ~$((i*10))s."
+            if grep -qiE 'Reached target .*Graphical Interface|Welcome to .*Debian|login:' artifacts/serial.log 2>/dev/null; then
+              echo "Boot completion marker found after ~$((i*10))s."
+              BOOT_OK=1
               break
             fi
             sleep 10
           done
-          if ! grep -qi 'sddm' artifacts/serial.log; then
-            echo "::error::Boot did not reach a login prompt within 5 minutes."
-            kill "$QEMU_PID" 2>/dev/null || true
+          if [[ "$BOOT_OK" != "1" ]]; then
+            echo "::error::Boot did not reach a completion marker within 5 minutes."
+            echo "::error::Last 100 lines of serial log:"
             tail -n 100 artifacts/serial.log
+            kill "$QEMU_PID" 2>/dev/null || true
+            wait "$QEMU_PID" 2>/dev/null || true
             exit 1
           fi
+          # Give the desktop a few seconds to settle before killing.
+          sleep 10
           kill "$QEMU_PID" 2>/dev/null || true
           wait "$QEMU_PID" 2>/dev/null || true
+          echo "::notice::QEMU smoke test passed."
 
       - name: Upload artifacts
         if: always()
