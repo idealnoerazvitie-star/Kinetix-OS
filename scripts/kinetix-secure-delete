@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# Kinetix Secure Delete — GUI for shred/wipe on files, free space, or
+# whole disks. Includes Dolphin right-click service menu installation.
+set -Eeuo pipefail
+APP="Kinetix Secure Delete"
+usage() {
+  cat <<'EOF'
+Kinetix Secure Delete
+Usage:
+  kinetix-secure-delete file FILE [PASSES]
+  kinetix-secure-delete free-space DIR [PASSES]
+  kinetix-secure-delete disk DEVICE [PASSES]
+  kinetix-secure-delete install-dolphin-menu
+  kinetix-secure-delete menu
+  kinetix-secure-delete --help
+
+PASSES defaults to 3. Disk mode DESTROYS all data; asks for confirmation.
+EOF
+}
+
+file_shred() {
+  local f="$1" passes="${2:-3}"
+  [[ -f "$f" ]] || { echo "Not a file: $f" >&2; exit 1; }
+  shred -v -n "$passes" -u "$f"
+  echo "$f securely deleted ($passes passes + unlink)."
+}
+
+free_space() {
+  local dir="$1" passes="${2:-3}"
+  [[ -d "$dir" ]] || { echo "Not a directory: $dir" >&2; exit 1; }
+  echo "Wiping free space in $dir ($passes passes). This may take a while."
+  for i in $(seq 1 "$passes"); do
+    tmp="$dir/.kinetix-wipe-$i"
+    dd if=/dev/urandom of="$tmp" bs=1M status=progress 2>&1 || true
+    sync
+    rm -f "$tmp"
+  done
+  echo "Free space in $dir wiped."
+}
+
+disk_wipe() {
+  local dev="$1" passes="${2:-3}"
+  [[ -b "$dev" ]] || { echo "Not a block device: $dev" >&2; exit 1; }
+  echo "DANGER: this DESTROYS all data on $dev ($passes passes)."
+  read -rp "Type the device basename to confirm: " confirm
+  [[ "$confirm" == "$(basename "$dev")" ]] || { echo "Aborting."; exit 2; }
+  sudo shred -v -n "$passes" "$dev"
+  echo "$dev wiped ($passes passes)."
+}
+
+install_dolphin_menu() {
+  local menu_dir="$HOME/.local/share/kio/servicemenus"
+  mkdir -p "$menu_dir"
+  cat > "$menu_dir/kinetix-secure-delete.desktop" <<'EOF'
+[Desktop Entry]
+Type=Service
+ServiceTypes=KonqPopupMenu/Plugin
+MimeType=all/all;
+Actions=secureDelete;
+X-KDE-Priority=TopLevel
+
+[Desktop Action secureDelete]
+Name=Securely delete
+Icon=edit-delete
+Exec=kinetix-secure-delete file %F
+EOF
+  echo "Dolphin service menu installed at $menu_dir/kinetix-secure-delete.desktop"
+  echo "Right-click a file in Dolphin and choose 'Securely delete'."
+}
+
+case "${1:-menu}" in
+  file) shift; file_shred "$@" ;;
+  free-space) shift; free_space "$@" ;;
+  disk) shift; disk_wipe "$@" ;;
+  install-dolphin-menu) install_dolphin_menu ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    choice="$(kdialog --title "$APP" --menu "Action" \
+      file         "Securely delete a file" \
+      free-space   "Wipe free space in a directory" \
+      disk         "Wipe a whole disk (DANGER)" \
+      install-menu "Install Dolphin right-click menu")" || exit 0
+    case "$choice" in
+      file)
+        f="$(kdialog --title "File" --getopenfilename "$HOME")" || exit 0
+        p="$(kdialog --title "Passes" --inputbox "Passes (default 3):" "3")" || p=3
+        file_shred "$f" "$p"
+        ;;
+      free-space)
+        d="$(kdialog --title "Directory" --getexistingdirectory "$HOME")" || exit 0
+        p="$(kdialog --title "Passes" --inputbox "Passes (default 3):" "3")" || p=3
+        free_space "$d" "$p"
+        ;;
+      disk)
+        d="$(kdialog --title "Disk device" --inputbox "e.g. /dev/sdb:" "")" || exit 0
+        kdialog --warningyesno "DESTROY all data on $d?" || exit 0
+        disk_wipe "$d"
+        ;;
+      install-menu) install_dolphin_menu ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

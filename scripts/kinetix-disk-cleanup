@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# Kinetix Disk Cleanup Wizard — find large files, clean APT cache, old
+# kernels, journal, ~/.cache, Flatpak unused runtimes, Docker dangling.
+set -Eeuo pipefail
+APP="Kinetix Disk Cleanup"
+usage() {
+  cat <<'EOF'
+Kinetix Disk Cleanup
+Usage:
+  kinetix-disk-cleanup scan
+  kinetix-disk-cleanup clean apt|journal|cache|flatpak|docker|old-kernels|all
+  kinetix-disk-cleanup large-files [DIR] [N]
+  kinetix-disk-cleanup menu
+  kinetix-disk-cleanup --help
+EOF
+}
+
+scan() {
+  echo "== Disk usage =="
+  df -h / /home 2>/dev/null | head -n 5
+  echo
+  echo "== APT cache =="
+  du -sh /var/cache/apt/archives 2>/dev/null || true
+  echo
+  echo "== Journal (older than 7 days) =="
+  journalctl --disk-usage 2>/dev/null || true
+  echo
+  echo "== ~/.cache =="
+  du -sh "$HOME/.cache" 2>/dev/null || true
+  echo
+  echo "== Flatpak unused runtimes =="
+  command -v flatpak >/dev/null 2>&1 && flatpak uninstall --unused --noninteractive --dry-run 2>&1 | head -n 10 || echo "(flatpak not installed)"
+  echo
+  echo "== Docker dangling images =="
+  command -v docker >/dev/null 2>&1 && docker images -f dangling=true 2>&1 | head -n 10 || echo "(docker not installed)"
+  echo
+  echo "== Old kernels (not current) =="
+  dpkg -l 'linux-image-*' 2>/dev/null | awk '/^ii/{print $2}' | grep -v "$(uname -r | cut -d- -f1-2)" | head -n 10
+}
+
+clean_apt() {
+  sudo apt-get clean
+  sudo apt-get autoremove -y
+  echo "APT cache cleaned."
+}
+
+clean_journal() {
+  sudo journalctl --vacuum-time=7d
+  echo "Journal vacuumed to 7 days."
+}
+
+clean_cache() {
+  rm -rf "$HOME/.cache"/* 2>/dev/null || true
+  echo "~/.cache cleared."
+}
+
+clean_flatpak() {
+  command -v flatpak >/dev/null 2>&1 && flatpak uninstall --unused -y || echo "flatpak not installed"
+}
+
+clean_docker() {
+  command -v docker >/dev/null 2>&1 && docker system prune -f || echo "docker not installed"
+}
+
+clean_old_kernels() {
+  local current; current="$(uname -r | cut -d- -f1-2)"
+  for kver in $(dpkg -l 'linux-image-*' 2>/dev/null | awk '/^ii/{print $2" "$3}' | awk '{print $1}' | sed 's/linux-image-//' | grep -v "$current" | grep -vE 'amd64$|rt-amd64$|cloud-amd64$' | sort -u); do
+    sudo apt-get purge -y "linux-image-$kver" "linux-headers-$kver" 2>/dev/null || true
+  done
+  sudo apt-get -y autoremove
+  echo "Old kernels removed. Current: $current"
+}
+
+large_files() {
+  local dir="${1:-$HOME}" n="${2:-20}"
+  find "$dir" -type f -size +100M -exec ls -lh {} \; 2>/dev/null | sort -k5 -hr | head -n "$n"
+}
+
+case "${1:-scan}" in
+  scan) scan ;;
+  clean)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    case "$2" in
+      apt) clean_apt ;;
+      journal) clean_journal ;;
+      cache) clean_cache ;;
+      flatpak) clean_flatpak ;;
+      docker) clean_docker ;;
+      old-kernels) clean_old_kernels ;;
+      all) clean_apt; clean_journal; clean_cache; clean_flatpak; clean_docker; clean_old_kernels ;;
+      *) echo "Unknown: $2" >&2; exit 2 ;;
+    esac
+    ;;
+  large-files) large_files "${2:-$HOME}" "${3:-20}" ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+    scan > "$tmp" 2>&1
+    kdialog --title "$APP — scan" --textbox "$tmp" 800 600
+    choice="$(kdialog --title "$APP" --menu "Clean" \
+      all         "Clean everything" \
+      apt         "APT cache" \
+      journal     "Journal (older than 7 days)" \
+      cache       "~/.cache" \
+      flatpak     "Flatpak unused runtimes" \
+      docker      "Docker dangling images" \
+      old-kernels "Old kernels (keeps current)" \
+      large       "Find large files (>100MB)")" || exit 0
+    case "$choice" in
+      large) large_files > "$tmp" 2>&1; kdialog --textbox "$tmp" 800 600 ;;
+      *) kinetix-disk-cleanup clean "$choice" > "$tmp" 2>&1; kdialog --msgbox "$(cat "$tmp")" ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
