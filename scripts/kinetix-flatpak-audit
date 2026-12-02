@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Kinetix Flatpak Permission Auditor — scan all installed Flatpaks, flag
+# broad permissions, suggest tighter policies. Wrapper around flatpak
+# metadata + Flatseal.
+set -Eeuo pipefail
+APP="Kinetix Flatpak Auditor"
+usage() {
+  cat <<'EOF'
+Kinetix Flatpak Permission Auditor
+Usage:
+  kinetix-flatpak-audit scan
+  kinetix-flatpak-audit details APP_ID
+  kinetix-flatpak-audit tighten APP_ID
+  kinetix-flatpak-audit menu
+  kinetix-flatpak-audit --help
+EOF
+}
+
+require_flatpak() { command -v flatpak >/dev/null 2>&1 || { echo "flatpak required." >&2; exit 1; }; }
+
+RISKY_PERMS=(
+  '--filesystem=host'
+  '--filesystem=host-os'
+  '--filesystem=home'
+  '--device=all'
+  '--socket=system-bus'
+  '--socket=session-bus'
+  '--share=network'
+  '--talk-name=org.kde.plasmashell'
+)
+
+scan() {
+  require_flatpak
+  echo "== Installed Flatpaks and risky permissions =="
+  flatpak list --columns=application 2>/dev/null | while read -r appid; do
+    [[ -n "$appid" ]] || continue
+    perms="$(flatpak info --show-permissions "$appid" 2>/dev/null || true)"
+    risky_found=""
+    for p in "${RISKY_PERMS[@]}"; do
+      echo "$perms" | grep -q -- "$p" && risky_found="$risky_found $p"
+    done
+    if [[ -n "$risky_found" ]]; then
+      printf '  [RISKY] %s\n' "$appid"
+      echo "$risky_found" | tr ' ' '\n' | sed 's/^/    /'
+    else
+      printf '  [ok]    %s\n' "$appid"
+    fi
+  done
+}
+
+details() {
+  require_flatpak
+  [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+  flatpak info --show-permissions "$2" 2>&1
+  echo
+  flatpak info "$2" 2>&1 | head -n 15
+}
+
+tighten() {
+  require_flatpak
+  [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+  local appid="$2"
+  # Open Flatseal on the app if installed.
+  command -v flatseal >/dev/null 2>&1 && { flatseal "$appid" & return; }
+  echo "Flatseal not installed. Manual override:"
+  echo "  flatpak override --user --nofilesystem=host $appid"
+  echo "  flatpak override --user --nodevice=all $appid"
+  read -rp "Apply filesystem=host removal? (y/N) " c
+  [[ "$c" == y || "$c" == Y ]] && flatpak override --user --nofilesystem=host "$appid" && echo "filesystem=host revoked for $appid"
+}
+
+case "${1:-scan}" in
+  scan) scan ;;
+  details) shift; details "$@" ;;
+  tighten) shift; tighten "$@" ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+    scan > "$tmp" 2>&1
+    kdialog --title "$APP" --textbox "$tmp" 800 600
+    choice="$(kdialog --title "$APP" --menu "Action" \
+      details "Show permissions for an app" \
+      tighten "Tighten an app's permissions")" || exit 0
+    appid="$(kdialog --title "Flatpak app ID" --inputbox "e.g. org.mozilla.firefox:" "")" || exit 0
+    case "$choice" in
+      details) details "$appid" > "$tmp" 2>&1; kdialog --textbox "$tmp" 700 500 ;;
+      tighten) tighten "$appid" ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

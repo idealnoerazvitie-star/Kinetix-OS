@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Kinetix Update Channels — switch APT source between stable/testing/
+# unstable with safety warnings and snapshot reminder.
+set -Eeuo pipefail
+APP="Kinetix Update Channels"
+usage() {
+  cat <<'EOF'
+Kinetix Update Channels
+Usage:
+  kinetix-update-channels status
+  kinetix-update-channels switch stable|testing|unstable
+  kinetix-update-channels snapshot-now
+  kinetix-update-channels menu
+  kinetix-update-channels --help
+
+WARNING: switching to testing or unstable can break your system.
+Always snapshot first (Timeshift) and have a rescue ISO ready.
+EOF
+}
+
+status() {
+  echo "== Current APT source =="
+  grep -vE '^#|^$' /etc/apt/sources.list 2>/dev/null | head -n 10
+  echo
+  if grep -qi 'trixie' /etc/apt/sources.list 2>/dev/null; then echo "Channel: stable (Trixie)"
+  elif grep -qi 'testing' /etc/apt/sources.list 2>/dev/null; then echo "Channel: testing"
+  elif grep -qi 'sid\|unstable' /etc/apt/sources.list 2>/dev/null; then echo "Channel: unstable (sid)"
+  else echo "Channel: unknown"
+  fi
+}
+
+switch_channel() {
+  local channel="$1"
+  case "$channel" in
+    stable)
+      sudo sed -i 's/ testing / trixie /g; s/ sid / trixie /g; s/ unstable / trixie /g' /etc/apt/sources.list
+      sudo sed -i 's/debian-testing/debian/g' /etc/apt/sources.list 2>/dev/null || true
+      ;;
+    testing)
+      sudo sed -i 's/ trixie / testing /g; s/ sid / testing /g; s/ unstable / testing /g' /etc/apt/sources.list
+      ;;
+    unstable)
+      sudo sed -i 's/ trixie / sid /g; s/ testing / sid /g' /etc/apt/sources.list
+      ;;
+    *) echo "Unknown channel: $channel" >&2; exit 2 ;;
+  esac
+  sudo apt update
+  echo "Switched to $channel. Run 'sudo apt full-upgrade' to apply."
+}
+
+snapshot_now() {
+  command -v timeshift >/dev/null 2>&1 || { echo "timeshift required." >&2; exit 1; }
+  sudo timeshift --create --comments "before-channel-switch-$(date +%Y%m%d-%H%M%S)"
+  echo "Timeshift snapshot created."
+}
+
+case "${1:-status}" in
+  status) status ;;
+  switch) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; switch_channel "$2" ;;
+  snapshot-now) snapshot_now ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+    status > "$tmp" 2>&1
+    kdialog --title "$APP" --textbox "$tmp" 600 400
+    choice="$(kdialog --title "$APP" --menu "Action" \
+      snapshot  "Create a Timeshift snapshot first" \
+      stable    "Switch to stable (Trixie)" \
+      testing   "Switch to testing (WARNING)" \
+      unstable  "Switch to unstable/sid (DANGER)")" || exit 0
+    case "$choice" in
+      snapshot) snapshot_now ;;
+      *)
+        kdialog --warningyesno "Switching channels can break your system. Snapshot first?" \
+          && snapshot_now
+        kdialog --warningyesno "Really switch to $choice? This modifies /etc/apt/sources.list." || exit 0
+        switch_channel "$choice"
+        ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
