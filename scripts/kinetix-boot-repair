@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Kinetix Boot Repair — reinstall GRUB to EFI, rebuild initramfs, fix EFI
+# boot entries. Designed to run from the Kinetix Rescue ISO or a chroot.
+set -Eeuo pipefail
+APP="Kinetix Boot Repair"
+usage() {
+  cat <<'EOF'
+Kinetix Boot Repair
+Usage:
+  kinetix-boot-repair detect
+  kinetix-boot-repair reinstall-grub [ROOT_PART] [EFI_PART]
+  kinetix-boot-repair rebuild-initramfs [ROOT_PART]
+  kinetix-boot-repair fix-efi-entries
+  kinetix-boot-repair menu
+  kinetix-boot-repair --help
+
+detect: lists block devices, EFI partitions, and existing boot entries.
+reinstall-grub: chroot into ROOT_PART and reinstall GRUB to EFI_PART.
+rebuild-initramfs: chroot into ROOT_PART and rebuild initramfs.
+fix-efi-entries: repair EFI boot entries via efibootmgr.
+
+If ROOT_PART/EFI_PART are omitted, runs on the current system (no chroot).
+EOF
+}
+
+detect() {
+  echo "== Block devices =="
+  lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS,MODEL 2>&1 || true
+  echo
+  echo "== EFI partitions (vfat/fat32 with /boot/efi or ESP flag) =="
+  lsblk -o NAME,FSTYPE,PARTTYPENAME 2>/dev/null | grep -iE 'vfat|fat|efi' || echo "(none found)"
+  echo
+  echo "== EFI boot entries =="
+  if command -v efibootmgr >/dev/null 2>&1; then
+    efibootmgr 2>&1 || echo "(not in EFI mode or efibootmgr not installed)"
+  else
+    echo "(efibootmgr not installed)"
+  fi
+}
+
+do_chroot() {
+  local root="$1" cmd="$2"
+  if [[ -z "$root" || "$root" == "/" ]]; then
+    bash -c "$cmd"
+  else
+    sudo mount --bind /dev "$root/dev"
+    sudo mount --bind /proc "$root/proc"
+    sudo mount --bind /sys "$root/sys"
+    sudo mount --bind /run "$root/run" 2>/dev/null || true
+    if [[ -d /sys/firmware/efi ]] && [[ -n "${3:-}" ]]; then
+      sudo mount "$3" "$root/boot/efi" 2>/dev/null || sudo mkdir -p "$root/boot/efi" && sudo mount "$3" "$root/boot/efi"
+    fi
+    sudo chroot "$root" bash -c "$cmd"
+    sudo umount "$root/dev" "$root/proc" "$root/sys" "$root/run" 2>/dev/null || true
+    sudo umount "$root/boot/efi" 2>/dev/null || true
+  fi
+}
+
+reinstall_grub() {
+  local root="${1:-/}" efi="${2:-}"
+  do_chroot "$root" "apt-get install -y --reinstall grub-efi-amd64-bin grub-efi-amd64 && grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Kinetix && update-grub" "$efi"
+  echo "GRUB reinstalled to EFI."
+}
+
+rebuild_initramfs() {
+  local root="${1:-/}"
+  do_chroot "$root" "update-initramfs -u -k all"
+  echo "Initramfs rebuilt."
+}
+
+fix_efi_entries() {
+  if ! command -v efibootmgr >/dev/null 2>&1; then echo "efibootmgr required." >&2; exit 1; fi
+  # Find the EFI System Partition.
+  esp="$(lsblk -lno NAME,PARTTYPENAME 2>/dev/null | grep -i 'EFI System' | awk '{print $1}' | head -1)"
+  if [[ -n "$esp" ]]; then
+    sudo efibootmgr --create --disk "/dev/${esp%p*}" --part "${esp##*p}" --label "Kinetix" --loader '\\EFI\\Kinetix\\grubx64.efi' 2>&1 || true
+    echo "EFI boot entry 'Kinetix' created/updated."
+  else
+    echo "No EFI System Partition found."
+  fi
+  efibootmgr
+}
+
+case "${1:-detect}" in
+  detect) detect ;;
+  reinstall-grub) reinstall_grub "${2:-}" "${3:-}" ;;
+  rebuild-initramfs) rebuild_initramfs "${2:-}" ;;
+  fix-efi-entries) fix_efi_entries ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+    detect > "$tmp" 2>&1
+    kdialog --title "$APP — Current state" --textbox "$tmp" 700 500
+    choice="$(kdialog --title "$APP" --menu "Repair action" \
+      reinstall-grub    "Reinstall GRUB to EFI" \
+      rebuild-initramfs "Rebuild initramfs" \
+      fix-efi-entries   "Fix EFI boot entries")" || exit 0
+    kinetix-boot-repair "$choice" > "$tmp" 2>&1
+    kdialog --title "$APP — $choice result" --textbox "$tmp" 700 500
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

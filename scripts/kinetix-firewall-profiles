@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
 # Kinetix Firewall Profiles — UFW preset switcher.
-# Each profile maps to a known set of UFW rules. The user is shown a
-# confirmation dialog before rules are applied.
 set -Eeuo pipefail
 APP="Kinetix Firewall Profiles"
 usage() {
@@ -29,7 +27,7 @@ EOF
 }
 
 apply_profile() {
-  local p="$1"
+  local p="$1" tmp
   command -v ufw >/dev/null 2>&1 || { echo "ufw not installed." >&2; exit 1; }
   sudo ufw --force reset
   case "$p" in
@@ -37,8 +35,8 @@ apply_profile() {
       sudo ufw default deny incoming
       sudo ufw default allow outgoing
       sudo ufw allow from 192.168.0.0/16 to any port 22 proto tcp
-      sudo ufw allow from 192.168.0.0/16 to any port 631 proto tcp   # CUPS
-      sudo ufw allow from 192.168.0.0/16 to any port 445 proto tcp   # Samba
+      sudo ufw allow from 192.168.0.0/16 to any port 631 proto tcp
+      sudo ufw allow from 192.168.0.0/16 to any port 445 proto tcp
       sudo ufw allow from 192.168.0.0/16 to any port 139 proto tcp
       ;;
     office)
@@ -53,10 +51,10 @@ apply_profile() {
     paranoid)
       sudo ufw default deny incoming
       sudo ufw default deny outgoing
-      sudo ufw allow out 53 proto udp      # DNS
-      sudo ufw allow out 80 proto tcp      # HTTP
-      sudo ufw allow out 443 proto tcp     # HTTPS
-      sudo ufw allow out 123 proto udp     # NTP
+      sudo ufw allow out 53 proto udp
+      sudo ufw allow out 80 proto tcp
+      sudo ufw allow out 443 proto tcp
+      sudo ufw allow out 123 proto udp
       ;;
     off)
       sudo ufw disable
@@ -82,7 +80,10 @@ case "${1:-menu}" in
       paranoid   "Paranoid — deny outgoing except DNS/HTTP/HTTPS/NTP" \
       off        "Disable UFW (not recommended)")" || exit 0
     kdialog --warningyesno "Apply '$choice' profile? This will reset UFW rules." || exit 0
-    apply_profile "$choice" | tee >(kdialog --textbox /dev/stdin 700 400)
+    tmp="$(mktemp)"
+    trap 'rm -f "$tmp"' EXIT
+    apply_profile "$choice" > "$tmp" 2>&1
+    kdialog --title "$APP" --textbox "$tmp" 700 400
     ;;
   --help|-h) usage ;;
   *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;

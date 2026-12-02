@@ -32,9 +32,12 @@ case "${1:---help}" in
     sudo dd if="$iso" of="$dev" bs=4M conv=fsync status=progress
     sync
     sudo parted -s "$dev" mkpart primary ext4 100% 100%
-    part="${dev}$(if [[ "$dev" == /dev/nvme* ]]; then echo p1; else echo 1; fi)"
     sudo partprobe "$dev" || true
     sleep 2
+    # The new persistence partition is the highest-numbered partition on the
+    # device (works for both /dev/sdXN and /dev/nvmeXnYpN naming).
+    part="$(lsblk -lnpo NAME -x NAME "$dev" | tail -1)"
+    [[ -b "$part" ]] || { echo "Could not identify the new partition on $dev." >&2; exit 1; }
     sudo mkfs.ext4 -F -L persistence "$part"
     mnt="$(mktemp -d)"
     trap 'sudo umount "$mnt" 2>/dev/null || true; rmdir "$mnt" 2>/dev/null || true' EXIT
@@ -42,7 +45,7 @@ case "${1:---help}" in
     echo "/ union" | sudo tee "$mnt/persistence.conf" >/dev/null
     sudo umount "$mnt"
     sync
-    echo "Persistent USB created on $dev."
+    echo "Persistent USB created on $dev (persistence partition: $part)."
     ;;
   --help|-h) usage ;;
   *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;

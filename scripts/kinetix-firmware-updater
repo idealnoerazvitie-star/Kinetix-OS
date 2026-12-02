@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Kinetix Firmware Updater — fwupdmgr wrapper with kdialog GUI.
+# Checks for and applies BIOS/SSD/system firmware updates.
+set -Eeuo pipefail
+APP="Kinetix Firmware Updater"
+usage() {
+  cat <<'EOF'
+Kinetix Firmware Updater
+Usage:
+  kinetix-firmware-updater status
+  kinetix-firmware-updater check
+  kinetix-firmware-updater update
+  kinetix-firmware-updater refresh
+  kinetix-firmware-updater menu
+  kinetix-firmware-updater --help
+
+Requires fwupd installed (apt install fwupd).
+EOF
+}
+
+require_fwupd() { command -v fwupdmgr >/dev/null 2>&1 || { echo "fwupd not installed. Install: sudo apt install fwupd" >&2; exit 1; }; }
+
+case "${1:-status}" in
+  status)
+    require_fwupd
+    fwupdmgr get-devices 2>&1 | head -n 60
+    ;;
+  refresh)
+    require_fwupd
+    sudo fwupdmgr refresh --force 2>&1
+    ;;
+  check)
+    require_fwupd
+    fwupdmgr get-updates 2>&1
+    ;;
+  update)
+    require_fwupd
+    sudo fwupdmgr update 2>&1
+    ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    require_fwupd
+    choice="$(kdialog --title "$APP" --menu "Firmware" \
+      refresh "Refresh firmware metadata (download latest catalog)" \
+      check   "Check for available updates" \
+      update  "Install available updates (may reboot)" \
+      status  "Show detected firmware devices")" || exit 0
+    tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+    case "$choice" in
+      refresh) kinetix-firmware-updater refresh > "$tmp" 2>&1 ;;
+      check)   kinetix-firmware-updater check > "$tmp" 2>&1 ;;
+      update)
+        kdialog --warningyesno "Firmware updates may require a reboot and can take several minutes. Continue?" || exit 0
+        kinetix-firmware-updater update > "$tmp" 2>&1
+        ;;
+      status)  kinetix-firmware-updater status > "$tmp" 2>&1 ;;
+    esac
+    kdialog --title "$APP — $choice" --textbox "$tmp" 700 500
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

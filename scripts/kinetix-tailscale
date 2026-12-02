@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Kinetix Tailscale Preset — quick join/leave/status for Tailscale mesh VPN.
+set -Eeuo pipefail
+APP="Kinetix Tailscale Preset"
+usage() {
+  cat <<'EOF'
+Kinetix Tailscale Preset
+Usage:
+  kinetix-tailscale status
+  kinetix-tailscale up
+  kinetix-tailscale up --accept-routes
+  kinetix-tailscale down
+  kinetix-tailscale exit-node list
+  kinetix-tailscale exit-node set HOSTNAME
+  kinetix-tailscale menu
+  kinetix-tailscale --help
+
+Requires tailscale installed and the tailscaled service running.
+EOF
+}
+
+require_ts() { command -v tailscale >/dev/null 2>&1 || { echo "tailscale not installed. Install via the 'vpn' bundle." >&2; exit 1; }; }
+
+case "${1:-status}" in
+  status) require_ts; tailscale status ;;
+  up) require_ts; shift; sudo tailscale up "$@" ;;
+  down) require_ts; sudo tailscale down ;;
+  exit-node)
+    require_ts
+    case "${2:-list}" in
+      list) tailscale status | awk '$4=="active"{print}' ;;
+      set) [[ -n "${3:-}" ]] || { echo "Hostname required." >&2; exit 2; }; sudo tailscale up --exit-node="$3" ;;
+      *) echo "Unknown: $2" >&2; exit 2 ;;
+    esac
+    ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    choice="$(kdialog --title "$APP" --menu "Tailscale" \
+      status "Show status" \
+      up     "Connect (login via browser)" \
+      down   "Disconnect")" || exit 0
+    case "$choice" in
+      status) tailscale status > /tmp/kinetix-ts.txt 2>&1; kdialog --textbox /tmp/kinetix-ts.txt 600 400 ;;
+      up|down) kinetix-tailscale "$choice" ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
