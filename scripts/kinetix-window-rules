@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Kinetix Window Rules Wizard — preset-driven GUI for KWin window rules.
+# Common requests: always-on-top, no borders, force specific desktop,
+# block compositing, custom shortcut.
+set -Eeuo pipefail
+APP="Kinetix Window Rules Wizard"
+usage() {
+  cat <<'EOF'
+Kinetix Window Rules Wizard
+Usage:
+  kinetix-window-rules list
+  kinetix-window-rules add --app=WMCLASS --rule=RULE [--value=VAL]
+  kinetix-window-rules menu
+  kinetix-window-rules --help
+
+Rules (preset):
+  always-on-top      keep above other windows
+  no-borders         hide window decorations
+  desktop-N          force the window onto virtual desktop N (1-9)
+  block-compositing   suspend KWin compositing while window is active (games)
+  fullscreen          force fullscreen on launch
+
+Writes entries to ~/.config/kwinrulesrc. Run 'qdbus org.kde.KWin /KWin reconfigure'
+or log out/in to apply.
+EOF
+}
+
+rulesrc="$HOME/.config/kwinrulesrc"
+
+list_rules() {
+  kreadconfig6 --file "$rulesrc" --group General --key count 2>/dev/null >/dev/null || true
+  if [[ -f "$rulesrc" ]]; then
+    grep -E '^\[General\]|^Description=' "$rulesrc" 2>/dev/null || echo "(no rules yet)"
+  else
+    echo "(no rules yet)"
+  fi
+}
+
+add_rule() {
+  local app="" rule="" value=""
+  for arg in "$@"; do
+    case "$arg" in
+      --app=*) app="${arg#*=}" ;;
+      --rule=*) rule="${arg#*=}" ;;
+      --value=*) value="${arg#*=}" ;;
+    esac
+  done
+  [[ -n "$app" && -n "$rule" ]] || { echo "--app and --rule are required." >&2; exit 2; }
+  mkdir -p "$(dirname "$rulesrc")"
+  # Next rule index.
+  idx="$(kreadconfig6 --file "$rulesrc" --group General --key count 2>/dev/null || echo 0)"
+  idx=$((idx+1))
+  kwriteconfig6 --file "$rulesrc" --group General --key count "$idx"
+  kwriteconfig6 --file "$rulesrc" --group General --key "rules" "$idx"
+  grp="$idx"
+  kwriteconfig6 --file "$rulesrc" --group "$grp" --key Description "$app: $rule"
+  kwriteconfig6 --file "$rulesrc" --group "$grp" --key "wmclass" "^$app$"
+  kwriteconfig6 --file "$rulesrc" --group "$grp" --key "wmclassmatch" 1
+  case "$rule" in
+    always-on-top)
+      kwriteconfig6 --file "$rulesrc" --group "$grp" --key "above" true
+      kwriteconfig6 --file "$rulesrc" --group "$grp" --key "aboverule" 3
+      ;;
+    no-borders)
+      kwriteconfig6 --file "$rulesrc" --group "$grp" --key "noborder" true
+      kwriteconfig6 --file "$rulesrc" --group "$grp" --key "noborderrule" 3
+      ;;
+    desktop-*)
+      n="${rule#desktop-}"
+      kwriteconfig6 --file "$rulesrc" --group "$grp" --key "desktop" "$n"
+      kwriteconfig6 --file "$rulesrc" --group "$grp" --key "desktoprule" 3
+      ;;
+    block-compositing)
+      kwriteconfig6 --file "$rulesrc" --group "$grp" --key "blockcompositing" true
+      kwriteconfig6 --file "$rulesrc" --group "$grp" --key "blockcompositingrule" 3
+      ;;
+    fullscreen)
+      kwriteconfig6 --file "$rulesrc" --group "$grp" --key "fullscreen" true
+      kwriteconfig6 --file "$rulesrc" --group "$grp" --key "fullscreenrule" 3
+      ;;
+    *) echo "Unknown rule: $rule" >&2; exit 2 ;;
+  esac
+  qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
+  echo "Rule added: $app: $rule."
+}
+
+case "${1:-menu}" in
+  list) list_rules ;;
+  add) shift; add_rule "$@" ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    app="$(kdialog --title "App WM_CLASS" --inputbox "Application WM_CLASS (e.g. steam, firefox, gimp):" "")" || exit 0
+    rule="$(kdialog --title "Rule" --menu "Choose a rule" \
+      always-on-top    "Keep window above others" \
+      no-borders       "Hide window decorations" \
+      desktop-2        "Force onto virtual desktop 2" \
+      block-compositing "Block KWin compositing (for games)" \
+      fullscreen       "Force fullscreen on launch")" || exit 0
+    add_rule --app="$app" --rule="$rule"
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

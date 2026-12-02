@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Kinetix Multi-boot Manager — detect co-installed OSes via os-prober,
+# set GRUB default, hide entries, set timeout.
+set -Eeuo pipefail
+APP="Kinetix Multi-boot Manager"
+usage() {
+  cat <<'EOF'
+Kinetix Multi-boot Manager
+Usage:
+  kinetix-multiboot detect
+  kinetix-multiboot set-default ENTRY_NUMBER|ENTRY_NAME
+  kinetix-multiboot set-timeout SECONDS
+  kinetix-multiboot enable-os-prober
+  kinetix-multiboot disable-os-prober
+  kinetix-multiboot menu
+  kinetix-multiboot --help
+
+detect: runs os-prober and lists GRUB entries from /boot/grub/grub.cfg
+EOF
+}
+
+detect() {
+  echo "== GRUB entries =="
+  grep -E '^menuentry|^submenu' /boot/grub/grub.cfg 2>/dev/null | nl -ba || echo "(no grub.cfg)"
+  echo
+  echo "== os-prober output =="
+  if command -v os-prober >/dev/null 2>&1; then
+    sudo os-prober 2>&1 || true
+  else
+    echo "os-prober not installed. Install: sudo apt install os-prober"
+  fi
+  echo
+  echo "== Current GRUB_DEFAULT =="
+  grep '^GRUB_DEFAULT' /etc/default/grub 2>/dev/null || echo "(default)"
+  echo "== Current GRUB_TIMEOUT =="
+  grep '^GRUB_TIMEOUT' /etc/default/grub 2>/dev/null || echo "(default)"
+}
+
+set_default() {
+  local entry="$1"
+  sudo sed -i "s/^GRUB_DEFAULT=.*/GRUB_DEFAULT=\"$entry\"/" /etc/default/grub
+  sudo update-grub
+  echo "GRUB_DEFAULT set to '$entry'. update-grub run."
+}
+
+set_timeout() {
+  local secs="$1"
+  sudo sed -i "s/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=$secs/" /etc/default/grub
+  sudo update-grub
+  echo "GRUB_TIMEOUT set to $secs."
+}
+
+enable_os_prober() {
+  if ! grep -q '^GRUB_DISABLE_OS_PROBER=false' /etc/default/grub; then
+    echo 'GRUB_DISABLE_OS_PROBER=false' | sudo tee -a /etc/default/grub >/dev/null
+  fi
+  sudo update-grub
+  echo "os-prober enabled."
+}
+
+disable_os_prober() {
+  sudo sed -i '/^GRUB_DISABLE_OS_PROBER=/d' /etc/default/grub
+  echo 'GRUB_DISABLE_OS_PROBER=true' | sudo tee -a /etc/default/grub >/dev/null
+  sudo update-grub
+  echo "os-prober disabled."
+}
+
+case "${1:-detect}" in
+  detect) detect ;;
+  set-default) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; set_default "$2" ;;
+  set-timeout) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; set_timeout "$2" ;;
+  enable-os-prober) enable_os_prober ;;
+  disable-os-prober) disable_os_prober ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+    detect > "$tmp" 2>&1
+    kdialog --title "$APP — Detected entries" --textbox "$tmp" 800 600
+    choice="$(kdialog --title "$APP" --menu "Action" \
+      set-default        "Set default GRUB entry" \
+      set-timeout        "Set GRUB timeout" \
+      enable-os-prober   "Enable os-prober (detect other OSes)" \
+      disable-os-prober  "Disable os-prober")" || exit 0
+    case "$choice" in
+      set-default)
+        entry="$(kdialog --title "GRUB default" --inputbox "Entry number or exact name:" "0")" || exit 0
+        set_default "$entry"
+        ;;
+      set-timeout)
+        secs="$(kdialog --title "Timeout" --inputbox "Seconds (e.g. 5):" "5")" || exit 0
+        set_timeout "$secs"
+        ;;
+      enable-os-prober) enable_os_prober ;;
+      disable-os-prober) disable_os_prober ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
