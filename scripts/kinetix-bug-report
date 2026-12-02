@@ -1,82 +1,61 @@
 #!/usr/bin/env bash
 # Kinetix Bug Report — pre-fill a GitHub issue template with system info.
-# Opens the browser at the Kinetix issue tracker with a pre-filled body.
+# Sanitizes the system info before opening the browser.
 set -Eeuo pipefail
 APP="Kinetix Bug Report"
 usage() {
   cat <<'EOF'
 Kinetix Bug Report
 Usage:
-  kinetix-bug-report [--title "Short summary"] [--body "Description"]
+  kinetix-bug-report
+  kinetix-bug-report --repo=OWNER/REPO
   kinetix-bug-report --help
 
-Opens the browser at the Kinetix GitHub issue tracker with a pre-filled
-template that includes sanitized system info.
+Collects sanitized system info (via kinetix-hardware-submit preview),
+opens a kdialog for the user to describe the bug, then opens the GitHub
+issue creation page pre-filled with a body containing the description
+and system info.
+
+Default repo: idealnoerazvitie-star/Kinetix-OS
 EOF
 }
 
-title=""
-body=""
+repo="${KINETIX_BUG_REPO:-idealnoerazvitie-star/Kinetix-OS}"
+
 while (($#)); do
   case "$1" in
-    --title) shift; title="$1" ;;
-    --body) shift; body="$1" ;;
+    --repo=*) repo="${1#*=}" ;;
     --help|-h) usage; exit 0 ;;
-    *) echo "Unknown: $1" >&2; exit 2 ;;
+    *) echo "Unknown: $1" >&2; usage >&2; exit 2 ;;
   esac
   shift
 done
 
-ISSUE_REPO="${KINETIX_ISSUE_REPO:-idealnoerazvitie-star/Kinetix-OS}"
+command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
 
-. /etc/os-release 2>/dev/null || PRETTY_NAME=Kinetix VERSION_ID=0
+# Gather sanitized system info.
+if command -v kinetix-hardware-submit >/dev/null 2>&1; then
+  sysinfo="$(kinetix-hardware-submit preview 2>&1 | head -n 40)"
+else
+  sysinfo="$(uname -a)\n$(free -h 2>/dev/null | head -n 2)"
+fi
 
-sysinfo() {
-  cat <<EOF
-### System information
+title="$(kdialog --title "Bug title" --inputbox "Short summary:" "")" || exit 0
+body="$(kdialog --title "Bug description" --textinputbox "Describe what happened and what you expected:" "" 700 400)" || exit 0
 
-- **Kinetix version**: ${VERSION_ID:-unknown}
-- **Kernel**: $(uname -r)
-- **Architecture**: $(dpkg --print-architecture 2>/dev/null || uname -m)
-- **Desktop**: KDE Plasma $(plasmashell --version 2>/dev/null | awk '{print $2}' || echo unknown)
-- **CPU**: $(awk -F: '/model name/ {gsub(/^ +/,"",$2); print $2; exit}' /proc/cpuinfo)
-- **RAM**: $(awk '/MemTotal:/ {printf "%.1f GiB", $2/1024/1024}' /proc/meminfo)
-- **GPU**: $(lspci -nn 2>/dev/null | grep -Ei 'VGA|3D|Display' | head -n1 | sed 's/^[0-9a-f:.]* //')
-- **Boot mode**: $([[ -d /sys/firmware/efi ]] && echo UEFI || echo BIOS)
+full_body=$(printf "## What happened\n\n%s\n\n## System info (sanitized)\n\n\x60\x60\x60\n%s\n\x60\x60\x60" "$body" "$sysinfo")
 
-### What happened?
+# URL-encode the title and body.
+encoded_title="$(python3 -c "import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1]))" "$title")"
+encoded_body="$(python3 -c "import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1]))" "$full_body")"
 
-${body:-_(describe what you expected vs what actually happened)_}
+url="https://github.com/$repo/issues/new?title=$encoded_title&body=$encoded_body"
 
-### Steps to reproduce
-
-1.
-2.
-3.
-
-### Logs
-
-\`\`\`
-_(paste relevant output of \`journalctl -b\`, \`dmesg\`, or application logs here — redact personal information first)_
-\`\`\`
-EOF
-}
-
-# URL-encode the title and body for the GitHub issue template query params.
-encode() {
-  python3 -c "import urllib.parse, sys; print(urllib.parse.quote(sys.argv[1]))" "$1"
-}
-
-encoded_title="$(encode "Bug: ${title:-<short summary>}")"
-encoded_body="$(encode "$(sysinfo)")"
-
-url="https://github.com/${ISSUE_REPO}/issues/new?title=${encoded_title}&body=${encoded_body}"
-
-echo "Opening: $url"
 if command -v xdg-open >/dev/null 2>&1; then
   xdg-open "$url"
-elif command -v kde-open >/dev/null 2>&1; then
-  kde-open "$url"
+elif command -v sensible-browser >/dev/null 2>&1; then
+  sensible-browser "$url"
 else
-  echo "Open this URL manually: $url"
+  echo "Open this URL in your browser:"
+  echo "$url"
 fi

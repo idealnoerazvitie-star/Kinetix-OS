@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Kinetix Crash Reporter — wrap an application so that on segfault it
+# collects a backtrace and offers to upload it (with user approval).
+# This is a simple, ABRT-style reporter that does not run as a daemon.
+set -Eeuo pipefail
+APP="Kinetix Crash Reporter"
+usage() {
+  cat <<'EOF'
+Kinetix Crash Reporter
+Usage:
+  kinetix-crash-reporter run COMMAND [ARGS...]
+  kinetix-crash-reporter collect PID > report.txt
+  kinetix-crash-reporter list
+  kinetix-crash-reporter --help
+
+run:     runs COMMAND; if it crashes, captures gdb backtrace to
+         ~/.local/share/kinetix/crashes/<cmd>-<ts>.txt and offers to submit.
+collect: builds a crash report for a still-running or just-crashed PID.
+list:    lists stored crash reports.
+
+Requires gdb. Network submission is OFF by default; the user must opt in
+by setting KINETIX_CRASH_URL.
+EOF
+}
+
+crash_dir="$HOME/.local/share/kinetix/crashes"
+mkdir -p "$crash_dir"
+
+run() {
+  [[ -n "${1:-}" ]] || { echo "Command required." >&2; exit 2; }
+  command -v gdb >/dev/null 2>&1 || { echo "gdb required for backtraces." >&2; }
+  local cmd="$1"; shift
+  local ts; ts="$(date +%Y%m%d-%H%M%S)"
+  local report="$crash_dir/$(basename "$cmd")-$ts.txt"
+  "$cmd" "$@" 2>&1 | tee -a "$report"
+  local rc=${PIPESTATUS[0]}
+  if (( rc != 0 )); then
+    echo
+    echo "== Crash report: $cmd exited with code $rc ==" >> "$report"
+    echo "Timestamp: $(date -Is)" >> "$report"
+    echo "Command: $cmd $*" >> "$report"
+    echo "Hostname: host (sanitized)" >> "$report"
+    # Try to attach gdb if a core dump is available.
+    if command -v gdb >/dev/null 2>&1; then
+      local core="$(ls -t core.* 2>/dev/null | head -1)"
+      if [[ -n "$core" ]]; then
+        echo "gdb backtrace:" >> "$report"
+        gdb -batch -ex 'bt full' -ex 'info registers' "$cmd" "$core" >> "$report" 2>&1 || true
+      else
+        echo "(no core dump found; enable 'ulimit -c unlimited' for cores)" >> "$report"
+      fi
+    fi
+    chmod 600 "$report"
+    echo "Crash report saved to $report"
+    if [[ -n "${KINETIX_CRASH_URL:-}" ]] && command -v kdialog >/dev/null 2>&1; then
+      kdialog --warningyesno "A crash report was saved. Submit to Kinetix?" \
+        && curl -s --max-time 30 -F "report=@$report" "$KINETIX_CRASH_URL" >/dev/null \
+        && echo "Submitted."
+    fi
+  fi
+  return "$rc"
+}
+
+collect_pid() {
+  local pid="$1"
+  [[ -n "$pid" ]] || { echo "PID required." >&2; exit 2; }
+  command -v gdb >/dev/null 2>&1 || { echo "gdb required." >&2; exit 1; }
+  echo "== Process $pid =="
+  echo "Command: $(ps -p "$pid" -o args= 2>/dev/null)"
+  echo
+  gdb -batch -p "$pid" -ex 'bt' 2>&1 || echo "(could not attach)"
+}
+
+case "${1:-list}" in
+  run) shift; run "$@" ;;
+  collect)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    collect_pid "$2"
+    ;;
+  list) ls -1t "$crash_dir" 2>/dev/null | head -n 20 || echo "(none)" ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
