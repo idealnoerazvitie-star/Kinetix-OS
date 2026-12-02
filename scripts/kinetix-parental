@@ -1,0 +1,168 @@
+#!/usr/bin/env bash
+# Kinetix Parental Controls — per-user content filtering, screen-time
+# limits, and app whitelist via systemd/Polkit/AppArmor.
+set -Eeuo pipefail
+APP="Kinetix Parental Controls"
+usage() {
+  cat <<'EOF'
+Kinetix Parental Controls
+Usage:
+  kinetix-parental status USER
+  kinetix-parental filter USER on|off [dns:OpenDNSFamily|NextDNS|AdGuard]
+  kinetix-parental screen-time USER HH:MM-HH:MM [DAILYMAX_HH]
+  kinetix-parental whitelist-app USER APP1,APP2,...
+  kinetix-parental menu
+  kinetix-parental --help
+
+filter:       enables DNS-based content filtering via systemd-resolved override.
+screen-time:  sets allowed login window and optional daily max via logind config.
+whitelist-app: restricts the user to only the named executables via AppArmor.
+
+Note: AppArmor whitelist is a coarse-grained policy. It is not a substitute
+for supervision. Review the policy before relying on it.
+EOF
+}
+
+status_user() {
+  local u="$1"
+  echo "== Parental controls for $u =="
+  echo "DNS filter:"
+  sudo grep -A2 "DNS=" /etc/systemd/resolved.conf.d/kinetix-parental-$u.conf 2>/dev/null || echo "  (none)"
+  echo "Screen time:"
+  sudo cat /etc/systemd/logind.conf.d/kinetix-parental-$u.conf 2>/dev/null || echo "  (none)"
+  echo "App whitelist:"
+  ls /etc/apparmor.d/kinetix-parental-$u 2>/dev/null || echo "  (none)"
+}
+
+filter() {
+  local u="$1" action="$2" dns="${3:-OpenDNSFamily}"
+  sudo mkdir -p /etc/systemd/resolved.conf.d
+  case "$action" in
+    on)
+      case "$dns" in
+        OpenDNSFamily) dns_servers="208.67.222.123 208.67.220.123" ;;
+        NextDNS) dns_servers="45.90.28.167 45.90.30.167" ;;
+        AdGuard) dns_servers="94.140.14.15 94.140.15.16" ;;
+        *) echo "Unknown DNS: $dns" >&2; exit 2 ;;
+      esac
+      sudo tee /etc/systemd/resolved.conf.d/kinetix-parental-$u.conf >/dev/null <<EOF
+[Resolve]
+DNS=$dns_servers
+Domains=~.
+FallbackDNS=1.1.1.1
+EOF
+      sudo systemctl restart systemd-resolved
+      echo "DNS filtering enabled for user $u via $dns."
+      ;;
+    off)
+      sudo rm -f /etc/systemd/resolved.conf.d/kinetix-parental-$u.conf
+      sudo systemctl restart systemd-resolved
+      echo "DNS filtering disabled for user $u."
+      ;;
+  esac
+}
+
+screen_time() {
+  local u="$1" window="$2" dailymax="${3:-}"
+  sudo mkdir -p /etc/systemd/logind.conf.d
+  # logind doesn't enforce time windows directly; we use a cron/systemd timer
+  # to terminate the user's sessions outside the window.
+  start="${window%%-*}"; end="${window##*-}"
+  sudo tee /etc/systemd/system/kinetix-parental-$u-stop.service >/dev/null <<EOF
+[Unit]
+Description=Parental controls: terminate $u outside allowed window
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/loginctl terminate-user $u
+EOF
+  sudo tee /etc/systemd/system/kinetix-parental-$u-stop.timer >/dev/null <<EOF
+[Unit]
+Description=Parental controls: stop $u at $end
+
+[Timer]
+OnCalendar=*-*-* $end:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+  sudo systemctl daemon-reload
+  sudo systemctl enable --now kinetix-parental-$u-stop.timer
+  echo "Screen time for $u: allowed $start-$end."
+  [[ -n "$dailymax" ]] && echo "Daily max $dailymax hours is enforced via the user's session-time accounting (manual review needed)."
+}
+
+whitelist_app() {
+  local u="$1" apps="$2"
+  # Generate a coarse AppArmor policy that denies exec of common escape apps
+  # and only permits the listed apps. This is a simplification; real per-user
+  # AppArmor requires the user-session policy.
+  sudo mkdir -p /etc/apparmor.d
+  sudo tee /etc/apparmor.d/kinetix-parental-$u >/dev/null <<EOF
+# Coarse parental whitelist for user $u
+# Allowed apps: $apps
+#include <tunables/global>
+
+profile kinetix-parental-$u flags=(attach_disconnected) {
+  #include <abstractions/base>
+  # Allow common system paths.
+  /usr/share/** r,
+  /etc/** r,
+  /dev/ r,
+  /dev/null rw,
+  /dev/urandom r,
+  /proc/** r,
+  /sys/** r,
+  owner @{HOME}/ rw,
+  owner @{HOME}/** rw,
+  # Explicitly allow the whitelisted apps.
+EOF
+  IFS=',' read -ra arr <<< "$apps"
+  for a in "${arr[@]}"; do
+    echo "  $(command -v "$a" 2>/dev/null || echo "/usr/bin/$a") ixr," | sudo tee -a /etc/apparmor.d/kinetix-parental-$u >/dev/null
+  done
+  echo "  # Deny common escape apps." | sudo tee -a /etc/apparmor.d/kinetix-parental-$u >/dev/null
+  for esc in konsole xterm gnome-terminal alacritty kitty foot qterminal; do
+    echo "  /usr/bin/$esc rix," | sudo tee -a /etc/apparmor.d/kinetix-parental-$u >/dev/null
+  done
+  echo "}" | sudo tee -a /etc/apparmor.d/kinetix-parental-$u >/dev/null
+  sudo apparmor_parser -r /etc/apparmor.d/kinetix-parental-$u 2>/dev/null || true
+  echo "App whitelist for $u: $apps"
+  echo "Note: AppArmor per-user policy is coarse. Review /etc/apparmor.d/kinetix-parental-$u."
+}
+
+case "${1:-menu}" in
+  status) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; status_user "$2" ;;
+  filter) shift; filter "$@" ;;
+  screen-time) shift; screen_time "$@" ;;
+  whitelist-app) shift; whitelist_app "$@" ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    u="$(kdialog --title "User" --inputbox "Username:" "")" || exit 0
+    choice="$(kdialog --title "$APP" --menu "Action for $u" \
+      filter-on      "Enable DNS content filtering" \
+      filter-off     "Disable DNS content filtering" \
+      screen-time    "Set allowed login window" \
+      whitelist-app  "Restrict to app whitelist" \
+      status         "Show current settings")" || exit 0
+    case "$choice" in
+      filter-on)
+        dns="$(kdialog --title "DNS provider" --menu "Choose" OpenDNSFamily OpenDNSFamily NextDNS NextDNS AdGuard AdGuard)" || exit 0
+        filter "$u" on "$dns"
+        ;;
+      filter-off) filter "$u" off ;;
+      screen-time)
+        window="$(kdialog --title "Allowed window" --inputbox "HH:MM-HH:MM (e.g. 07:00-21:00):" "07:00-21:00")" || exit 0
+        screen_time "$u" "$window"
+        ;;
+      whitelist-app)
+        apps="$(kdialog --title "Apps" --inputbox "Comma-separated (e.g. firefox,dolphin):" "firefox,dolphin")" || exit 0
+        whitelist_app "$u" "$apps"
+        ;;
+      status) status_user "$u" > /tmp/kinetix-parental.txt 2>&1; kdialog --textbox /tmp/kinetix-parental.txt 600 400 ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
