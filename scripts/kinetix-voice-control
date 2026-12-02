@@ -25,6 +25,7 @@ Recognized phrases (case-insensitive substring match):
 EOF
 }
 
+voice_out="/tmp/kinetix-voice-out"
 record() {
   local secs="${1:-5}" out="/tmp/kinetix-voice.wav"
   arecord -f cd -d "$secs" -q "$out" 2>/dev/null || ffmpeg -f alsa -i default -t "$secs" -y "$out" 2>/dev/null
@@ -33,8 +34,11 @@ record() {
 
 transcribe() {
   command -v whisper >/dev/null 2>&1 || { echo "whisper not installed." >&2; return 1; }
-  whisper "$1" --model tiny --language en --output_format txt --output_dir /tmp/kinetix-voice-out 2>/dev/null
-  cat /tmp/kinetix-voice-out/*.txt 2>/dev/null | tr -d '\n' | tr '[:upper:]' '[:lower:]'
+  # whisper requires the output directory to exist before writing.
+  mkdir -p "$voice_out"
+  rm -f "$voice_out"/*.txt 2>/dev/null || true
+  whisper "$1" --model tiny --language en --output_format txt --output_dir "$voice_out" 2>/dev/null
+  cat "$voice_out"/*.txt 2>/dev/null | tr -d '\n' | tr '[:upper:]' '[:lower:]'
 }
 
 act() {
