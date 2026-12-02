@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Kinetix Driver Manager — detect and offer to install proprietary drivers
+# (Nvidia, Broadcom Wi-Fi, Realtek RTL8* chips, Mediatek Bluetooth).
+set -Eeuo pipefail
+APP="Kinetix Driver Manager"
+usage() {
+  cat <<'EOF'
+Kinetix Driver Manager
+Usage:
+  kinetix-driver-manager detect
+  kinetix-driver-manager list
+  kinetix-driver-manager install DRIVER_ID
+  kinetix-driver-manager menu
+  kinetix-driver-manager --help
+
+detect: scans PCI/USB for hardware that has a proprietary driver option.
+list:   prints detected hardware + available driver packages.
+install: installs the named driver via apt (sudo).
+
+Read-only until 'install' is invoked.
+EOF
+}
+
+detect() {
+  echo "== Graphics =="
+  if command -v lspci >/dev/null 2>&1; then
+    lspci -nn | grep -Ei 'VGA|3D|Display' || echo "(none)"
+  fi
+  echo
+  echo "== Network (Wi-Fi) =="
+  if command -v lspci >/dev/null 2>&1; then
+    lspci -nn | grep -Ei 'Network controller' || echo "(none)"
+  fi
+  if command -v lsusb >/dev/null 2>&1; then
+    lsusb | grep -Ei '0bda|bda|realtek|broadcom|mediatek' || true
+  fi
+  echo
+  echo "== Bluetooth =="
+  if command -v lsusb >/dev/null 2>&1; then
+    lsusb | grep -Ei 'bluetooth|0bda|broadcom|mediatek' || echo "(none)"
+  fi
+}
+
+list_drivers() {
+  echo "Available driver packages (install with: kinetix-driver-manager install <id>):"
+  echo
+  # Nvidia
+  if lspci 2>/dev/null | grep -qi 'NVIDIA'; then
+    echo "nvidia-driver    — Nvidia proprietary driver (apt: nvidia-driver firmware-nvidia-gpu)"
+    echo "nvidia-cuda      — CUDA toolkit (apt: nvidia-cuda-toolkit)"
+  fi
+  # Broadcom Wi-Fi
+  if lspci 2>/dev/null | grep -qi 'Broadcom.*Network'; then
+    echo "broadcom-wifi    — Broadcom Wi-Fi driver (apt: broadcom-sta-dkms firmware-b43-installer)"
+  fi
+  # Realtek RTL8xxx USB Wi-Fi
+  if lsusb 2>/dev/null | grep -qiE '0bda|Realtek'; then
+    echo "realtek-wifi     — Realtek USB Wi-Fi drivers (apt: rtl8821cu-dkms rtl8812au-dkms)"
+  fi
+  # Mediatek Bluetooth
+  if lsusb 2>/dev/null | grep -qi 'MediaTek'; then
+    echo "mediatek-bt      — Mediatek Bluetooth firmware (apt: firmware-misc-nonfree)"
+  fi
+  echo
+  echo "firmware-nonfree — Misc firmware (apt: firmware-misc-nonfree firmware-linux-nonfree)"
+}
+
+install_driver() {
+  local id="$1"
+  case "$id" in
+    nvidia-driver)    sudo apt update && sudo apt install -y nvidia-driver firmware-nvidia-gpu ;;
+    nvidia-cuda)      sudo apt update && sudo apt install -y nvidia-cuda-toolkit ;;
+    broadcom-wifi)    sudo apt update && sudo apt install -y broadcom-sta-dkms firmware-b43-installer ;;
+    realtek-wifi)     sudo apt update && sudo apt install -y rtl8821cu-dkms rtl8812au-dkms ;;
+    mediatek-bt)      sudo apt update && sudo apt install -y firmware-misc-nonfree ;;
+    firmware-nonfree) sudo apt update && sudo apt install -y firmware-misc-nonfree firmware-linux-nonfree ;;
+    *) echo "Unknown driver id: $id" >&2; exit 2 ;;
+  esac
+  echo "$id installed. Reboot may be required."
+}
+
+case "${1:-detect}" in
+  detect) detect ;;
+  list) list_drivers ;;
+  install) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; install_driver "$2" ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+    detect > "$tmp" 2>&1
+    kdialog --title "$APP — Detected hardware" --textbox "$tmp" 600 400
+    list_drivers > "$tmp" 2>&1
+    id="$(kdialog --title "$APP" --menu "Choose a driver to install" \
+      nvidia-driver    "Nvidia proprietary driver" \
+      broadcom-wifi    "Broadcom Wi-Fi (b43/sta)" \
+      realtek-wifi     "Realtek USB Wi-Fi (rtl88xx)" \
+      mediatek-bt      "Mediatek Bluetooth firmware" \
+      firmware-nonfree "Misc non-free firmware")" 2>/dev/null || exit 0
+    install_driver "$id"
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
