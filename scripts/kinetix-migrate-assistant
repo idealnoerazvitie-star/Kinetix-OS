@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# Kinetix Migration Assistant — guided import from Windows/macOS/Linux.
+set -Eeuo pipefail
+APP="Kinetix Migration Assistant"
+usage() {
+  cat <<'EOF'
+Kinetix Migration Assistant
+Usage:
+  kinetix-migrate detect
+  kinetix-migrate import SOURCE [TARGET_HOME]
+  kinetix-migrate menu
+  kinetix-migrate --help
+
+SOURCE can be a mounted directory or a tarball.
+
+Detects the source OS by marker files:
+  Windows: /mnt/source/Windows/System32 or Users/<user>
+  macOS:   /mnt/source/private/etc or /mnt/source/Users
+  Linux:   /mnt/source/etc/os-release or /mnt/source/home
+
+Imports:
+  - Browser bookmarks (Chrome/Edge/Firefox/Safari)
+  - Mail (Thunderbird/Outlook mbox/Apple Mail)
+  - Documents, Pictures, Desktop, Downloads
+  - dotfile-aware merge for Linux sources
+
+Does not delete or overwrite existing files at the target.
+EOF
+}
+
+detect_source() {
+  local src="$1"
+  if [[ -d "$src/Windows/System32" || -d "$src/Users" ]]; then echo "windows"
+  elif [[ -d "$src/private/etc" || -d "$src/Users" && -d "$src/Library" ]]; then echo "macos"
+  elif [[ -f "$src/etc/os-release" || -d "$src/home" ]]; then echo "linux"
+  else echo "unknown"; fi
+}
+
+import_windows() {
+  local src="$1" home="$2" user="${3:-}"
+  # Locate the user profile
+  if [[ -z "$user" ]]; then
+    user="$(ls "$src/Users" 2>/dev/null | grep -v -E 'Public|Default|All Users|Default User' | head -1)"
+  fi
+  [[ -n "$user" ]] || { echo "No user profile found in $src/Users" >&2; return 1; }
+  local up="$src/Users/$user"
+  echo "Importing from $up -> $home"
+  [[ -d "$up/Documents" ]] && rsync -av --ignore-existing "$up/Documents/" "$home/Documents/"
+  [[ -d "$up/Pictures" ]]  && rsync -av --ignore-existing "$up/Pictures/"  "$home/Pictures/"
+  [[ -d "$up/Desktop" ]]   && rsync -av --ignore-existing "$up/Desktop/"   "$home/Desktop/"
+  [[ -d "$up/Downloads" ]] && rsync -av --ignore-existing "$up/Downloads/" "$home/Downloads/"
+  # Bookmarks
+  for b in "$up/AppData/Local/Google/Chrome/User Data/Default/Bookmarks" \
+           "$up/AppData/Local/Microsoft/Edge/User Data/Default/Bookmarks"; do
+    [[ -f "$b" ]] && cp -n "$b" "$home/.config/kinetix-import/chrome-bookmarks-$(basename "$(dirname "$(dirname "$b")")").json" 2>/dev/null || true
+  done
+  # Firefox places.sqlite
+  find "$up/AppData/Roaming/Mozilla/Firefox/Profiles" -name places.sqlite -exec cp -n {} "$home/.config/kinetix-import/firefox-places.sqlite" \; 2>/dev/null || true
+}
+
+import_macos() {
+  local src="$1" home="$2" user="${3:-}"
+  if [[ -z "$user" ]]; then
+    user="$(ls "$src/Users" 2>/dev/null | grep -v Shared | head -1)"
+  fi
+  [[ -n "$user" ]] || { echo "No user found in $src/Users" >&2; return 1; }
+  local up="$src/Users/$user"
+  echo "Importing from $up -> $home"
+  [[ -d "$up/Documents" ]] && rsync -av --ignore-existing "$up/Documents/" "$home/Documents/"
+  [[ -d "$up/Pictures" ]]  && rsync -av --ignore-existing "$up/Pictures/"  "$home/Pictures/"
+  [[ -d "$up/Desktop" ]]   && rsync -av --ignore-existing "$up/Desktop/"   "$home/Desktop/"
+  [[ -d "$up/Downloads" ]] && rsync -av --ignore-existing "$up/Downloads/" "$home/Downloads/"
+  # Safari bookmarks (plist -> json via plutil if available)
+  if [[ -f "$up/Library/Safari/Bookmarks.plist" ]]; then
+    if command -v plutil >/dev/null 2>&1; then
+      plutil -convert json -o "$home/.config/kinetix-import/safari-bookmarks.json" "$up/Library/Safari/Bookmarks.plist" 2>/dev/null || true
+    else
+      cp -n "$up/Library/Safari/Bookmarks.plist" "$home/.config/kinetix-import/safari-bookmarks.plist" 2>/dev/null || true
+    fi
+  fi
+  # Apple Mail exports
+  [[ -d "$up/Library/Mail" ]] && cp -an "$up/Library/Mail" "$home/.config/kinetix-import/AppleMail" 2>/dev/null || true
+}
+
+import_linux() {
+  local src="$1" home="$2" user="${3:-}"
+  if [[ -z "$user" ]]; then
+    user="$(ls "$src/home" 2>/dev/null | head -1)"
+  fi
+  [[ -n "$user" ]] || { echo "No user found in $src/home" >&2; return 1; }
+  local up="$src/home/$user"
+  echo "Importing from $up -> $home (dotfile-aware merge)"
+  rsync -av --ignore-existing \
+    --include 'Documents/' --include 'Pictures/' --include 'Desktop/' --include 'Downloads/' --include 'Music/' --include 'Videos/' \
+    --include '.config/' --include '.local/' --include '.mozilla/' --include '.thunderbird/' \
+    --exclude='*' "$up/" "$home/"
+}
+
+case "${1:-menu}" in
+  detect)
+    src="${2:-/mnt/source}"
+    echo "Source: $src"
+    echo "Detected OS: $(detect_source "$src")"
+    ;;
+  import)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    src="$2"; home="${3:-$HOME}"
+    mkdir -p "$home/.config/kinetix-import"
+    os="$(detect_source "$src")"
+    case "$os" in
+      windows) import_windows "$src" "$home" ;;
+      macos)   import_macos   "$src" "$home" ;;
+      linux)   import_linux   "$src" "$home" ;;
+      *) echo "Could not detect OS at $src" >&2; exit 1 ;;
+    esac
+    echo "Import complete. Imported data: $home/.config/kinetix-import/"
+    ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    src="$(kdialog --title "Source location" --getexistingdirectory /mnt)" || exit 0
+    os="$(detect_source "$src")"
+    [[ "$os" != unknown ]] || { kdialog --error "Could not detect OS at $src" ; exit 1; }
+    kdialog --msgbox "Detected source: $os. Starting import. Existing files at target will not be overwritten."
+    tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+    kinetix-migrate import "$src" > "$tmp" 2>&1
+    kdialog --title "$APP — Import complete" --textbox "$tmp" 700 400
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

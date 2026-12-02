@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Kinetix Hijri Calendar — one-click toggle to show Hijri alongside Gregorian
+# in the KDE calendar widget (Plasma 6 uses plasma_calendar_alternate).
+set -Eeuo pipefail
+APP="Kinetix Hijri Calendar"
+usage() {
+  cat <<'EOF'
+Kinetix Hijri Calendar
+Usage:
+  kinetix-hijri-calendar on|off|status
+  kinetix-hijri-calendar menu
+  kinetix-hijri-calendar --help
+
+Toggles the Plasma digital clock's alternate-calendar setting to Hijri.
+Plasma 6 stores this in ~/.config/plasma-localerc (LC_TIME) and the
+calendar applet config in plasma-org.kde.plasma.desktop-appletsrc.
+
+Note: a re-login may be required for the calendar widget to pick up the change.
+EOF
+}
+
+toggle() {
+  local action="$1"
+  case "$action" in
+    on)
+      # Set the alternate calendar to hijri via kwriteconfig on the calendar applet.
+      # The exact group/keys vary by Plasma version; we set the most common path.
+      kwriteconfig6 --file plasma-org.kde.plasma.desktop-appletsrc \
+        --group "Containments" --group "1" --group "Applets" --group "3" --group "Configuration" \
+        --key "enabled" true 2>/dev/null || true
+      # Set LC_TIME to a locale that supports the Hijri calendar (ar_SA.UTF-8
+      # uses Islamic calendar in glibc). We don't change the rest of the locale.
+      sudo sed -i '/^LC_TIME=/d' /etc/default/locale 2>/dev/null || true
+      echo 'LC_TIME=ar_SA.UTF-8' | sudo tee -a /etc/default/locale >/dev/null
+      # Make sure the locale is generated.
+      sudo sed -i 's/^# *ar_SA.UTF-8/ar_SA.UTF-8/' /etc/locale.gen 2>/dev/null || true
+      sudo locale-gen ar_SA.UTF-8 2>/dev/null || true
+      echo "Hijri calendar enabled. Log out and back in for the calendar widget to update."
+      ;;
+    off)
+      sudo sed -i '/^LC_TIME=/d' /etc/default/locale 2>/dev/null || true
+      kwriteconfig6 --file plasma-org.kde.plasma.desktop-appletsrc \
+        --group "Containments" --group "1" --group "Applets" --group "3" --group "Configuration" \
+        --key "enabled" false 2>/dev/null || true
+      echo "Hijri calendar disabled. Log out and back in to apply."
+      ;;
+    status)
+      if grep -q '^LC_TIME=ar_SA' /etc/default/locale 2>/dev/null; then
+        echo "enabled (LC_TIME=ar_SA.UTF-8)"
+      else
+        echo "disabled"
+      fi
+      ;;
+    *) echo "Unknown: $action" >&2; exit 2 ;;
+  esac
+}
+
+case "${1:-status}" in
+  on|off|status) toggle "$1" ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    cur="$(toggle status)"
+    choice="$(kdialog --title "$APP" --menu "Current: $cur" \
+      on  "Enable Hijri calendar (LC_TIME=ar_SA)" \
+      off "Disable (restore default locale)")" || exit 0
+    toggle "$choice"
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

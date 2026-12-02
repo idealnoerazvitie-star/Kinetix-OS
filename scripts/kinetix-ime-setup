@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Kinetix IME Setup Wizard — pick Fcitx5 + the right language engine
+# based on user choice, and wire it into the Plasma session.
+set -Eeuo pipefail
+APP="Kinetix IME Setup Wizard"
+usage() {
+  cat <<'EOF'
+Kinetix IME Setup Wizard
+Usage:
+  kinetix-ime-setup list
+  kinetix-ime-setup install LANGUAGE
+  kinetix-ime-setup status
+  kinetix-ime-setup menu
+  kinetix-ime-setup --help
+
+Languages (each installs fcitx5 + the matching engine):
+  arabic    — fcitx5-m17n + arabic
+  hindi     — fcitx5-m17n + hindi
+  chinese   — fcitx5-chinese-addons (Pinyin / Rime)
+  japanese  — fcitx5-mozc
+  korean    — fcitx5-hangul
+  vietnamese — fcitx5-unikey
+  remove    — uninstall fcitx5 IME
+
+Installs packages, writes ~/.config/environment.d/fcitx5.conf, and
+restarts the Plasma session's input method.
+EOF
+}
+
+install_lang() {
+  local lang="$1"
+  sudo apt update
+  case "$lang" in
+    arabic)      sudo apt install -y fcitx5 fcitx5-m17n fcitx5-config-qt ;;
+    hindi)       sudo apt install -y fcitx5 fcitx5-m17n fcitx5-config-qt ;;
+    chinese)     sudo apt install -y fcitx5 fcitx5-chinese-addons fcitx5-config-qt ;;
+    japanese)    sudo apt install -y fcitx5 fcitx5-mozc fcitx5-config-qt ;;
+    korean)      sudo apt install -y fcitx5 fcitx5-hangul fcitx5-config-qt ;;
+    vietnamese)  sudo apt install -y fcitx5 fcitx5-unikey fcitx5-config-qt ;;
+    remove)
+      sudo apt remove -y fcitx5 fcitx5-m17n fcitx5-chinese-addons fcitx5-mozc fcitx5-hangul fcitx5-unikey fcitx5-config-qt 2>/dev/null || true
+      rm -f "$HOME/.config/environment.d/fcitx5.conf"
+      echo "Fcitx5 IME removed."
+      return 0
+      ;;
+    *) echo "Unknown language: $lang" >&2; exit 2 ;;
+  esac
+  mkdir -p "$HOME/.config/environment.d"
+  cat > "$HOME/.config/environment.d/fcitx5.conf" <<'EOF'
+GTK_IM_MODULE=fcitx
+QT_IM_MODULE=fcitx
+XMODIFIERS=@im=fcitx
+SDL_IM_MODULE=fcitx
+EOF
+  # Start fcitx5 now if not running.
+  pgrep -x fcitx5 >/dev/null 2>&1 || (fcitx5 -d &)
+  echo "$lang IME installed. Log out and back in for full session integration."
+  echo "Open 'Fcitx 5 Configuration' from the application menu to add input methods."
+}
+
+case "${1:-list}" in
+  list) echo "arabic hindi chinese japanese korean vietnamese remove" ;;
+  install) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; install_lang "$2" ;;
+  status)
+    if pgrep -x fcitx5 >/dev/null 2>&1; then echo "fcitx5: running"; else echo "fcitx5: not running"; fi
+    [[ -f "$HOME/.config/environment.d/fcitx5.conf" ]] && cat "$HOME/.config/environment.d/fcitx5.conf" || echo "(no env config)"
+    dpkg -l | grep -E '^ii.*fcitx5' | awk '{print $2}' || echo "(no fcitx5 packages)"
+    ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    lang="$(kdialog --title "$APP" --menu "Choose language" \
+      arabic      "Arabic (m17n)" \
+      hindi       "Hindi (m17n)" \
+      chinese     "Chinese (Pinyin / Rime)" \
+      japanese    "Japanese (Mozc)" \
+      korean      "Korean (Hangul)" \
+      vietnamese  "Vietnamese (Unikey)" \
+      remove      "Remove Fcitx5 IME")" || exit 0
+    install_lang "$lang"
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

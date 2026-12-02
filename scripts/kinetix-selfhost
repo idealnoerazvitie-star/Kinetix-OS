@@ -1,0 +1,198 @@
+#!/usr/bin/env bash
+# Kinetix Self-Host — deploy personal-cloud stacks via docker compose.
+# Generates compose files + Caddy reverse proxy with auto-Let's Encrypt.
+set -Eeuo pipefail
+APP="Kinetix Self-Host"
+usage() {
+  cat <<'EOF'
+Kinetix Self-Host
+Usage:
+  kinetix-selfhost list
+  kinetix-selfhost deploy STACK [DOMAIN] [DATA_DIR]
+  kinetix-selfhost start STACK
+  kinetix-selfhost stop STACK
+  kinetix-selfhost status STACK
+  kinetix-selfhost menu
+  kinetix-selfhost --help
+
+Stacks (from config/app-bundles-extra-2.yaml):
+  media    — Jellyfin (media), Navidrome (music), Komga (comics)
+  files    — Nextcloud (files), Vaultwarden (passwords), PhotoPrism (photos)
+  dns      — AdGuard Home (DNS), Uptime Kuma (monitoring), Homepage (dashboard)
+
+deploy writes a compose file to DATA_DIR (default ~/selfhost/STACK) and
+starts it. If DOMAIN is provided, Caddy auto-provisions TLS via Let's Encrypt.
+
+Requires docker.io and docker-compose-v2.
+EOF
+}
+
+stacks() {
+  echo "media — Jellyfin, Navidrome, Komga"
+  echo "files — Nextcloud, Vaultwarden, PhotoPrism"
+  echo "dns   — AdGuard Home, Uptime Kuma, Homepage"
+}
+
+gen_compose() {
+  local stack="$1" dir="$2" domain="${3:-}"
+  mkdir -p "$dir"
+  case "$stack" in
+    media)
+      cat > "$dir/compose.yml" <<'EOF'
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: jellyfin
+    network_mode: host
+    volumes:
+      - ./jellyfin/config:/config
+      - ./jellyfin/cache:/cache
+      - ./media:/media
+    restart: unless-stopped
+  navidrome:
+    image: deluan/navidrome:latest
+    container_name: navidrome
+    ports: [4533:4533]
+    environment:
+      ND_SCANINTERVAL: 1m
+      ND_LOGLEVEL: info
+    volumes:
+      - ./navidrome/data:/data
+      - ./music:/music:ro
+    restart: unless-stopped
+  komga:
+    image: gotson/komga:latest
+    container_name: komga
+    ports: [25600:25600]
+    volumes:
+      - ./komga/config:/config
+      - ./comics:/books
+    restart: unless-stopped
+EOF
+      ;;
+    files)
+      cat > "$dir/compose.yml" <<'EOF'
+services:
+  nextcloud:
+    image: nextcloud:latest
+    container_name: nextcloud
+    ports: [8080:80]
+    volumes:
+      - ./nextcloud:/var/www/html
+    restart: unless-stopped
+  vaultwarden:
+    image: vaultwarden/server:latest
+    container_name: vaultwarden
+    ports: [8222:80]
+    environment:
+      DOMAIN: https://vault.local
+      SIGNUPS_ALLOWED: "false"
+    volumes:
+      - ./vaultwarden:/data
+    restart: unless-stopped
+  photoprism:
+    image: photoprism/photoprism:latest
+    container_name: photoprism
+    ports: [2342:2342]
+    environment:
+      PHOTOPRISM_ADMIN_PASSWORD: changeme
+    volumes:
+      - ./photoprism/storage:/photoprism/storage
+      - ./photos:/photoprism/originals:ro
+    restart: unless-stopped
+EOF
+      ;;
+    dns)
+      cat > "$dir/compose.yml" <<'EOF'
+services:
+  adguardhome:
+    image: adguard/adguardhome:latest
+    container_name: adguardhome
+    ports:
+      - 53:53/tcp
+      - 53:53/udp
+      - 3000:3000
+    volumes:
+      - ./adguard/work:/opt/adguardhome/work
+      - ./adguard/conf:/opt/adguardhome/conf
+    restart: unless-stopped
+  uptime-kuma:
+    image: louislam/uptime-kuma:1
+    container_name: uptime-kuma
+    ports: [3001:3001]
+    volumes:
+      - ./uptime-kuma:/app/data
+    restart: unless-stopped
+  homepage:
+    image: ghcr.io/gethomepage/homepage:latest
+    container_name: homepage
+    ports: [3002:3000]
+    volumes:
+      - ./homepage/config:/app/config
+    restart: unless-stopped
+EOF
+      ;;
+    *) echo "Unknown stack: $stack" >&2; exit 2 ;;
+  esac
+
+  # Optional Caddy reverse proxy with auto-Let's Encrypt.
+  if [[ -n "$domain" ]]; then
+    cat >> "$dir/compose.yml" <<EOF
+  caddy:
+    image: caddy:latest
+    container_name: caddy
+    ports: [80:80, 443:443]
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile
+      - ./caddy/data:/data
+      - ./caddy/config:/config
+    restart: unless-stopped
+EOF
+    mkdir -p "$dir/caddy"
+    cat > "$dir/caddy/Caddyfile" <<EOF
+$domain {
+  reverse_proxy jellyfin:8096 navidrome:4533 komga:25600
+}
+files.$domain {
+  reverse_proxy nextcloud:80 vaultwarden:80 photoprism:2342
+}
+status.$domain {
+  reverse_proxy uptime-kuma:3001 homepage:3000
+}
+EOF
+  fi
+}
+
+case "${1:-list}" in
+  list) stacks ;;
+  deploy)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    stack="$2"; domain="${3:-}"; dir="${4:-$HOME/selfhost/$stack}"
+    command -v docker >/dev/null 2>&1 || { echo "docker not installed. Install via the matching self-host bundle." >&2; exit 1; }
+    gen_compose "$stack" "$dir" "$domain"
+    (cd "$dir" && docker compose up -d)
+    echo "Stack '$stack' deployed in $dir."
+    [[ -n "$domain" ]] && echo "Caddy will provision TLS for $domain."
+    echo "Local URLs:"
+    echo "  media: http://localhost:8096 (Jellyfin), :4533 (Navidrome), :25600 (Komga)"
+    echo "  files: http://localhost:8080 (Nextcloud), :8222 (Vaultwarden), :2342 (PhotoPrism)"
+    echo "  dns:   http://localhost:3000 (AdGuard), :3001 (Uptime Kuma), :3002 (Homepage)"
+    ;;
+  start) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; (cd "$HOME/selfhost/$2" && docker compose up -d) ;;
+  stop)  [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; (cd "$HOME/selfhost/$2" && docker compose down) ;;
+  status)
+    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
+    (cd "$HOME/selfhost/$2" && docker compose ps) 2>/dev/null || echo "Stack $2 not deployed."
+    ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    stack="$(kdialog --title "$APP" --menu "Stack to deploy" \
+      media "Jellyfin + Navidrome + Komga" \
+      files "Nextcloud + Vaultwarden + PhotoPrism" \
+      dns   "AdGuard Home + Uptime Kuma + Homepage")" || exit 0
+    domain="$(kdialog --title "Domain (optional, for TLS)" --inputbox "Domain (e.g. example.com). Leave empty for local-only:" "")" || domain=""
+    kinetix-selfhost deploy "$stack" "$domain"
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

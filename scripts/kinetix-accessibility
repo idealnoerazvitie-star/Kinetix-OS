@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# Kinetix Accessibility Expanded — beyond the base orca/onboard bundle:
+# OpenDyslexic toggle, high-contrast theme, color-blindness preset,
+# screen-reader-friendly welcome check, switch-control/eye-tracking notes.
+set -Eeuo pipefail
+APP="Kinetix Accessibility"
+usage() {
+  cat <<'EOF'
+Kinetix Accessibility
+Usage:
+  kinetix-accessibility status
+  kinetix-accessibility opendyslexic on|off
+  kinetix-accessibility high-contrast on|off
+  kinetix-accessibility colorblind protanopia|deuteranopia|tritanopia|off
+  kinetix-accessibility screen-reader-check
+  kinetix-accessibility menu
+  kinetix-accessibility --help
+EOF
+}
+
+status() {
+  echo "== Accessibility status =="
+  echo "OpenDyslexic font:"
+  fc-list 2>/dev/null | grep -qi opendyslexic && echo "  installed" || echo "  not installed"
+  echo "High-contrast theme:"
+  kreadconfig6 --file kdeglobals --group General --key ColorScheme 2>/dev/null | grep -qi high && echo "  on" || echo "  off"
+  echo "Color-blindness shader:"
+  ls "$HOME/.config/kinetix/colorblind*" 2>/dev/null && echo "  preset active" || echo "  off"
+  echo "Screen reader (orca):"
+  pgrep -x orca >/dev/null 2>&1 && echo "  running" || echo "  not running"
+}
+
+opendyslexic() {
+  case "${1:-on}" in
+    on)
+      if ! fc-list 2>/dev/null | grep -qi opendyslexic; then
+        sudo apt update && sudo apt install -y fonts-opendyslexic 2>/dev/null || { echo "fonts-opendyslexic not in repos. Download from https://gum.co/OpenDyslexic" >&2; exit 1; }
+      fi
+      kwriteconfig6 --file kdeglobals --group General --key font "OpenDyslexic,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+      kwriteconfig6 --file kdeglobals --group General --key fixed "OpenDyslexic Mono,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+      qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
+      echo "OpenDyslexic font enabled."
+      ;;
+    off)
+      kwriteconfig6 --file kdeglobals --group General --key font "Noto Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+      kwriteconfig6 --file kdeglobals --group General --key fixed "Noto Sans Mono,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+      qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
+      echo "OpenDyslexic font disabled."
+      ;;
+  esac
+}
+
+high_contrast() {
+  case "${1:-on}" in
+    on)
+      kwriteconfig6 --file kdeglobals --group General --key ColorScheme "HighContrast"
+      qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
+      echo "High-contrast theme enabled."
+      ;;
+    off)
+      kwriteconfig6 --file kdeglobals --group General --key ColorScheme "Breeze"
+      qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
+      echo "High-contrast theme disabled."
+      ;;
+  esac
+}
+
+colorblind() {
+  local preset="$1"
+  mkdir -p "$HOME/.config/kinetix"
+  case "$preset" in
+    protanopia|deuteranopia|tritanopia)
+      # Write a KWin shader config hint. KWin 6 supports effect shaders; this
+      # writes a preset file that a future KWin effect can read. Real
+      # implementation requires a KWin effect plugin; we mark the preset and
+      # document the manual path.
+      echo "$preset" > "$HOME/.config/kinetix/colorblind-preset"
+      echo "Color-blindness preset '$preset' written."
+      echo "Note: applying this requires a KWin shader effect (see docs/accessibility-expanded.md)."
+      ;;
+    off)
+      rm -f "$HOME/.config/kinetix/colorblind-preset"
+      echo "Color-blindness preset disabled."
+      ;;
+    *) echo "Unknown preset: $preset" >&2; exit 2 ;;
+  esac
+}
+
+screen_reader_check() {
+  echo "== Screen-reader readiness =="
+  if command -v orca >/dev/null 2>&1; then
+    echo "orca: installed"
+    pgrep -x orca >/dev/null 2>&1 && echo "orca: running" || echo "orca: not running (start with 'orca')"
+  else
+    echo "orca: not installed"
+  fi
+  echo "speech-dispatcher:"
+  systemctl --user is-active speech-dispatcher 2>/dev/null || echo "  inactive"
+  echo "brltty:"
+  systemctl is-active brltty 2>/dev/null || echo "  inactive"
+  echo
+  echo "Kinetix Welcome screen-reader check:"
+  if command -v orca >/dev/null 2>&1 && pgrep -x orca >/dev/null 2>&1; then
+    echo "  PASS — orca is running; the welcome wizard should be readable."
+  else
+    echo "  WARN — orca not running. Visually impaired users may need assistance on first login."
+  fi
+}
+
+case "${1:-status}" in
+  status) status ;;
+  opendyslexic) opendyslexic "${2:-on}" ;;
+  high-contrast) high_contrast "${2:-on}" ;;
+  colorblind) colorblind "${2:-off}" ;;
+  screen-reader-check) screen_reader_check ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    choice="$(kdialog --title "$APP" --menu "Action" \
+      opendyslexic-on       "Enable OpenDyslexic font" \
+      opendyslexic-off      "Disable OpenDyslexic font" \
+      high-contrast-on      "Enable high-contrast theme" \
+      high-contrast-off     "Disable high-contrast theme" \
+      colorblind-protanopia "Set color-blindness preset: protanopia" \
+      colorblind-deuteranopia "Set color-blindness preset: deuteranopia" \
+      colorblind-tritanopia "Set color-blindness preset: tritanopia" \
+      colorblind-off        "Disable color-blindness preset" \
+      screen-reader-check   "Check screen-reader readiness")" || exit 0
+    case "$choice" in
+      opendyslexic-on|opendyslexic-off) opendyslexic "${choice#opendyslexic-}" ;;
+      high-contrast-on|high-contrast-off) high_contrast "${choice#high-contrast-}" ;;
+      colorblind-*) colorblind "${choice#colorblind-}" ;;
+      screen-reader-check) screen_reader_check > /tmp/kinetix-a11y.txt 2>&1; kdialog --textbox /tmp/kinetix-a11y.txt 600 400 ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

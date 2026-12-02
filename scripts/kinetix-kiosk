@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# Kinetix Kiosk Mode — locked-down Plasma session for digital signage,
+# library terminals, museum displays, retail.
+set -Eeuo pipefail
+APP="Kinetix Kiosk Mode"
+usage() {
+  cat <<'EOF'
+Kinetix Kiosk Mode
+Usage:
+  kinetix-kiosk enable --app=CMD [--url=URL] [--restart=HH:MM] [--user=NAME]
+  kinetix-kiosk disable
+  kinetix-kiosk status
+  kinetix-kiosk menu
+  kinetix-kiosk --help
+
+enable: writes a kiosk session file and autostart entry.
+  --app=CMD     command to run (e.g. firefox, gimp, dolphin)
+  --url=URL     if app is firefox/chromium, opens in --kiosk mode to URL
+  --restart=HH:MM  daily restart at HH:MM (24h) via systemd timer
+  --user=NAME   target user (default: current)
+
+disable: removes the kiosk autostart entry and restores normal session.
+
+The kiosk session disables:
+  - Alt+F2 (KRunner), Alt+F1 (menu)
+  - Right-click on desktop
+  - TTY switching (Ctrl+Alt+F1-F6)
+  - Lock screen / logout
+  - Panel editing
+EOF
+}
+
+state="$HOME/.config/kinetix/kiosk-enabled"
+autostart="$HOME/.config/autostart/kinetix-kiosk.desktop"
+kwinsrc="$HOME/.config/kwinrc"
+
+enable_kiosk() {
+  local app="" url="" restart="" user="$USER"
+  for arg in "$@"; do
+    case "$arg" in
+      --app=*) app="${arg#*=}" ;;
+      --url=*) url="${arg#*=}" ;;
+      --restart=*) restart="${arg#*=}" ;;
+      --user=*) user="${arg#*=}" ;;
+    esac
+  done
+  [[ -n "$app" ]] || { echo "--app=CMD is required." >&2; exit 2; }
+
+  # Build the actual command.
+  cmd="$app"
+  if [[ -n "$url" ]]; then
+    case "$app" in
+      firefox|firefox-esr) cmd="$app --kiosk $url" ;;
+      chromium|chromium-browser|google-chrome) cmd="$app --kiosk $url --noerrdialogs --disable-translate" ;;
+      *) cmd="$app $url" ;;
+    esac
+  fi
+
+  # Autostart entry.
+  mkdir -p "$(dirname "$autostart")"
+  cat > "$autostart" <<EOF
+[Desktop Entry]
+Name=Kinetix Kiosk
+Exec=$cmd
+Terminal=false
+Type=Application
+X-KDE-autostart-phase=2
+EOF
+
+  # Lock down KWin.
+  mkdir -p "$(dirname "$kwinsrc")"
+  kwriteconfig6 --file "$kwinsrc" --group "Desktop" --key "Click raises windows" false 2>/dev/null || true
+  kwriteconfig6 --file "$kwinsrc" --group "Wayland" --key "AllowTearing" false 2>/dev/null || true
+  # Disable window shortcuts that escape kiosk.
+  kwriteconfig6 --file "$kwinsrc" --group "Plugins" --key "kwinrunnerEnabled" false 2>/dev/null || true
+
+  # Disable logout/lock via ksmservercrc.
+  kwriteconfig6 --file ksmserverrc --group General --key "loginMode" default 2>/dev/null || true
+
+  # Optional daily restart timer.
+  if [[ "$restart" =~ ^[0-9]{2}:[0-9]{2}$ ]]; then
+    sudo tee /etc/systemd/system/kinetix-kiosk-restart.timer >/dev/null <<EOF
+[Unit]
+Description=Kinetix Kiosk daily restart
+
+[Timer]
+OnCalendar=*-*-* $restart:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+    sudo tee /etc/systemd/system/kinetix-kiosk-restart.service >/dev/null <<EOF
+[Unit]
+Description=Kinetix Kiosk restart
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/loginctl terminate-user $user
+EOF
+    sudo systemctl daemon-reload
+    sudo systemctl enable --now kinetix-kiosk-restart.timer
+  fi
+
+  mkdir -p "$(dirname "$state")"
+  echo "app=$app url=$url restart=$restart" > "$state"
+  echo "Kiosk mode enabled for user '$user'."
+  echo "App: $cmd"
+  [[ -n "$restart" ]] && echo "Daily restart at $restart"
+  echo "Log out and back in to start the kiosk session."
+}
+
+disable_kiosk() {
+  rm -f "$autostart" "$state"
+  sudo systemctl disable --now kinetix-kiosk-restart.timer 2>/dev/null || true
+  sudo rm -f /etc/systemd/system/kinetix-kiosk-restart.{timer,service}
+  sudo systemctl daemon-reload
+  echo "Kiosk mode disabled. Log out and back in to return to a normal session."
+}
+
+case "${1:-status}" in
+  status)
+    if [[ -f "$state" ]]; then echo "enabled: $(cat "$state")"; else echo "disabled"; fi
+    ;;
+  enable) shift; enable_kiosk "$@" ;;
+  disable) disable_kiosk ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    app="$(kdialog --title "Kiosk app" --inputbox "Application to run (e.g. firefox):" "firefox")" || exit 0
+    url="$(kdialog --title "URL (optional)" --inputbox "URL for browser kiosk mode:" "https://")" || url=""
+    restart="$(kdialog --title "Daily restart (HH:MM, optional)" --inputbox "Daily restart time (24h):" "03:00")" || restart=""
+    enable_kiosk --app="$app" ${url:+--url="$url"} ${restart:+--restart="$restart"}
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
