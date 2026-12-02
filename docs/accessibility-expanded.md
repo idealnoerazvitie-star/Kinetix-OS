@@ -1,72 +1,49 @@
 # Kinetix OS — accessibility (expanded)
 
-Extended assistive presets beyond the base `accessibility` bundle (which already includes orca, onboard, brltty, kmag, kmousetool, espeak-ng, speech-dispatcher).
+The base `accessibility` bundle installs orca, onboard, kdeaccessibility, espeak-ng, brltty, speech-dispatcher, kmag, kmousetool. The Expansion Pack adds a `kinetix-accessibility` tool that exposes additional presets.
 
 ## Tools
 
-| Tool | Purpose | Requires |
-| --- | --- | --- |
-| `kinetix-accessibility-plus` | OpenDyslexic toggle, high-contrast theme, color-blindness guidance, eye-tracking/switch-control info | curl/wget, unzip (for dyslexic font) |
-| `kinetix-live-captions` | Real-time Whisper transcription overlay | whisper, PipeWire — see [docs/local-ai.md](local-ai.md) |
-| `kinetix-accessibility-tour` | Interactive onboarding tour of the Kinetix desktop | kdialog — see [docs/desktop-polish.md](desktop-polish.md) |
+| Tool | Purpose |
+| --- | --- |
+| `kinetix-accessibility opendyslexic on/off` | Toggle OpenDyslexic as the system font |
+| `kinetix-accessibility high-contrast on/off` | Switch KDE color scheme to HighContrast |
+| `kinetix-accessibility colorblind <preset>` | Mark a color-blindness preset (protanopia, deuteranopia, tritanopia, off) |
+| `kinetix-accessibility screen-reader-check` | Verify orca/speech-dispatcher/brltty are running |
+| `kinetix-accessibility status` | Show current accessibility state |
 
-## OpenDyslexic font
+## OpenDyslexic
 
-```sh
-kinetix-accessibility-plus dyslexic-font on
-kinetix-accessibility-plus dyslexic-font off
-```
+OpenDyslexic is a font designed to reduce reading errors for dyslexic users. It is not in Debian main; install via `fonts-opendyslexic` (if available) or download from https://gum.co/OpenDyslexic and place in `~/.local/share/fonts/`.
 
-Downloads OpenDyslexic from the upstream GitHub release, installs it under `~/.local/share/fonts/opendyslexic/`, refreshes the font cache, and sets it as the default KDE sans font. Restoring to Noto Sans reverses the change.
+## Color-blindness correction
 
-## High-contrast theme
+Real color-blindness correction requires a KWin shader effect that remaps the screen output. Kinetix currently writes a preset file at `~/.config/kinetix/colorblind-preset` and documents the manual path. A community KWin effect that reads this preset is a future contribution candidate.
 
-```sh
-kinetix-accessibility-plus high-contrast on
-kinetix-accessibility-plus high-contrast off
-```
-
-Switches the Plasma look-and-feel to Breeze Dark and sets the color scheme to HighContrast. Off restores Breeze.
-
-## Color-blindness
-
-KWin does not ship a built-in color-blindness shader. The `colorblind` subcommand prints guidance for the three most common types (deuteranopia, protanopia, tritanopia), pointing to:
-
-- `daltonlens` (Python package) — `pip install --user daltonlens`
-- KWin community shader plugins
-
-## Eye tracking
-
-```sh
-kinetix-accessibility-plus eye-tracking-info
-```
-
-Prints guidance for three open-source eye-tracking paths:
-
-1. **OpenSeeFace** (webcam-based, fully open source) — `pip install --user openseeface`
-2. **Tobii eye trackers** — closed-source SDK from https://developer.tobii.com
-3. **Linux Eye Tracking project** — https://github.com/alexanderbartartha/linux-eye-tracking
-
-Kinetix does not bundle closed-source eye-tracking drivers.
+Recommended interim: use the [dalton lens](https://github.com/joergdietrich/dalton-lens) command-line tool with `wl-present` or run a Wayland compositor shader.
 
 ## Switch control / head tracking
 
-```sh
-kinetix-accessibility-plus switch-control-info
-```
+Kinetix does not bundle switch-control or head-tracking tools. For users with motor disabilities:
 
-Covers:
-
-1. **Switch control** via `mousetrap` (head tracking via webcam) or KDE Mouse Keys
-2. **Head tracking** via `facetracknoir` or `linuxtrack`
-3. **On-screen keyboard with switch scanning** via `onboard` (already in the base accessibility bundle)
+- **Switch control**: install `mousetweaks` for dwell-clicking and on-screen keyboard dwell. For hardware switch support, use the upstream Linux input subsystem with a custom `evtest`-based daemon.
+- **Head tracking**: install OpenSeeFace (Python) or use the Tobii eye-tracker Linux SDK if your hardware supports it. Both are out of scope for the base distribution.
 
 ## Live captions for video calls
 
-See [docs/local-ai.md](local-ai.md). `kinetix-live-captions` captures 5-second audio chunks and transcribes them locally via Whisper. Useful for deaf/hard-of-hearing users on video calls.
+Use `kinetix-live-captions` (from the local-AI Expansion Pack) with PipeWire loopback to caption any audio source, including video calls.
+
+## High-contrast Plasma theme
+
+The HighContrast color scheme ships with KDE. `kinetix-accessibility high-contrast on` switches to it. Some KDE applications do not fully respect the high-contrast scheme; report issues upstream.
+
+## Screen-reader-friendly welcome
+
+The `kinetix-accessibility screen-reader-check` verifies that orca, speech-dispatcher, and brltty are running. If orca is not running on first login, visually impaired users may need assistance. A future Kinetix Welcome improvement should auto-launch orca if the user opts in via an accessibility prompt at the SDDM login screen.
 
 ## What is not included
 
-- A built-in KWin color-blindness shader — community contribution needed.
-- ABRT-style screen reader auto-launch — `orca` is in the base bundle but auto-launch on login must be configured manually in KDE System Settings → Accessibility → Screen Reader.
-- A unified accessibility onboarding wizard — the Kinetix Welcome wizard links to this doc; a future phase could add a guided tour.
+- A built-in eye-tracking preset (requires hardware-specific SDK).
+- A switch-control daemon (requires hardware switch support).
+- A KWin color-blindness shader effect (community contribution welcome).
+- Auto-detection of accessibility needs at first login.
