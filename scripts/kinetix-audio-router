@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Kinetix Audio Router — PipeWire per-app sink routing GUI: send browser
+# to headphones, game to speakers, Discord to headset, all at once.
+set -Eeuo pipefail
+APP="Kinetix Audio Router"
+usage() {
+  cat <<'EOF'
+Kinetix Audio Router
+Usage:
+  kinetix-audio-router list-sinks
+  kinetix-audio-router list-clients
+  kinetix-audio-router route CLIENT_NAME SINK
+  kinetix-audio-router list-profiles
+  kinetix-audio-router save-profile NAME
+  kinetix-audio-router apply-profile NAME
+  kinetix-audio-router menu
+  kinetix-audio-router --help
+
+Requires PipeWire + wpctl (wireplumber).
+EOF
+}
+
+require_wpctl() { command -v wpctl >/dev/null 2>&1 || { echo "wpctl (wireplumber) required." >&2; exit 1; }; }
+
+list_sinks() {
+  require_wpctl
+  wpctl status 2>/dev/null | sed -n '/Sinks:/,/Sources:/p' | grep -E '^[[:space:]]+[0-9]+' | head -n 20
+}
+
+list_clients() {
+  require_wpctl
+  wpctl status 2>/dev/null | sed -n '/Playback:/,/Capture:/p' | grep -E '^[[:space:]]+[0-9]+\.' | head -n 30
+}
+
+route() {
+  require_wpctl
+  local client="$1" sink="$2"
+  # Resolve client name -> node ID, sink name -> sink ID.
+  local cid sid
+  cid="$(wpctl status 2>/dev/null | grep -E '^[[:space:]]+[0-9]+\.' | grep "$client" | head -1 | grep -oE '^[[:space:]]+[0-9]+' | tr -d ' ')"
+  sid="$(wpctl status 2>/dev/null | sed -n '/Sinks:/,/Sources:/p' | grep "$sink" | head -1 | grep -oE '^[[:space:]]+[0-9]+' | tr -d ' ')"
+  [[ -n "$cid" && -n "$sid" ]] || { echo "Could not resolve client or sink." >&2; exit 1; }
+  wpctl move "$cid" "$sid"
+  echo "Routed $client -> $sink"
+}
+
+profile_dir="$HOME/.config/kinetix/audio-profiles"
+mkdir -p "$profile_dir"
+
+list_profiles() {
+  ls -1 "$profile_dir"/*.conf 2>/dev/null | xargs -n1 basename 2>/dev/null | sed 's/\.conf$//' || echo "(none)"
+}
+
+save_profile() {
+  local name="$1" f="$profile_dir/$name.conf"
+  # Snapshot current routing: list of "client_name sink_name" pairs.
+  : > "$f"
+  wpctl status 2>/dev/null | sed -n '/Playback:/,/Capture:/p' | grep -E '^[[:space:]]+[0-9]+\.' | while read -r line; do
+    cid="$(echo "$line" | grep -oE '^[[:space:]]+[0-9]+' | tr -d ' ')"
+    cname="$(echo "$line" | sed -E 's/^[[:space:]]+[0-9]+\. //')"
+    sid="$(wpctl inspect "$cid" 2>/dev/null | grep -A1 'Output' | grep -oE '[0-9]+' | head -1)"
+    sname="$(wpctl inspect "$sid" 2>/dev/null | grep 'node.description' | head -1 | sed -E 's/.*= "(.*)"/\1/')"
+    [[ -n "$sname" ]] && echo "$cname|$sname" >> "$f"
+  done
+  echo "Profile '$name' saved."
+}
+
+apply_profile() {
+  local name="$1" f="$profile_dir/$name.conf"
+  [[ -f "$f" ]] || { echo "Profile not found." >&2; exit 1; }
+  while IFS='|' read -r cname sname; do
+    [[ -n "$cname" && -n "$sname" ]] && route "$cname" "$sname" 2>/dev/null || true
+  done < "$f"
+  echo "Profile '$name' applied."
+}
+
+case "${1:-list-sinks}" in
+  list-sinks) list_sinks ;;
+  list-clients) list_clients ;;
+  route) [[ -n "${2:-}" && -n "${3:-}" ]] || { usage >&2; exit 2; }; route "$2" "$3" ;;
+  list-profiles) list_profiles ;;
+  save-profile) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; save_profile "$2" ;;
+  apply-profile) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; apply_profile "$2" ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+    { echo "== Sinks =="; list_sinks; echo; echo "== Active clients =="; list_clients; } > "$tmp" 2>&1
+    kdialog --title "$APP" --textbox "$tmp" 800 600
+    choice="$(kdialog --title "$APP" --menu "Action" \
+      route        "Route a client to a sink" \
+      save-profile "Save current routing as a profile" \
+      apply-profile "Apply a saved profile")" || exit 0
+    case "$choice" in
+      route)
+        cname="$(kdialog --title "Client (substring)" --inputbox "e.g. firefox, discord:" "")" || exit 0
+        sname="$(kdialog --title "Sink (substring)" --inputbox "e.g. headphones, speakers:" "")" || exit 0
+        route "$cname" "$sname"
+        ;;
+      save-profile)
+        name="$(kdialog --title "Profile name" --inputbox "e.g. Gaming:" "")" || exit 0
+        save_profile "$name"
+        ;;
+      apply-profile)
+        list="$(list_profiles)"
+        name="$(kdialog --title "Apply profile" --menu "Profiles" $list)" || exit 0
+        apply_profile "$name"
+        ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

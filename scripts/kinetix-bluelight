@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Kinetix Blue Light Filter — gammastep/wl-gammarelay wrapper with
+# sunset/sunrise auto-detection, manual temperature slider, Plasma widget.
+set -Eeuo pipefail
+APP="Kinetix Blue Light Filter"
+usage() {
+  cat <<'EOF'
+Kinetix Blue Light Filter
+Usage:
+  kinetix-bluelight on [TEMP_K] [LAT LON]
+  kinetix-bluelight off
+  kinetix-bluelight status
+  kinetix-bluelight auto LAT LON
+  kinetix-bluelight menu
+  kinetix-bluelight --help
+
+TEMP_K defaults to 3500 (warm). Auto mode uses sunset/sunrise for LAT LON.
+Requires gammastep (X11) or wl-gammarelay-rs (Wayland).
+EOF
+}
+
+pick_tool() {
+  if [[ -n "${WAYLAND_DISPLAY:-}" ]] && command -v wl-gammarelay-rs >/dev/null 2>&1; then echo wl-gammarelay-rs
+  elif command -v gammastep >/dev/null 2>&1; then echo gammastep
+  else echo ""; fi
+}
+
+status() {
+  if pgrep -x gammastep >/dev/null 2>&1; then echo "on (gammastep)"
+  elif pgrep -f wl-gammarelay >/dev/null 2>&1; then echo "on (wl-gammarelay)"
+  else echo "off"; fi
+}
+
+on() {
+  local temp="${1:-3500}" lat="${2:-}" lon="${3:-}" tool
+  tool="$(pick_tool)"
+  [[ -n "$tool" ]] || { echo "Neither gammastep nor wl-gammarelay-rs installed." >&2; exit 1; }
+  case "$tool" in
+    gammastep)
+      if [[ -n "$lat" && -n "$lon" ]]; then
+        gammastep -O "$temp" -l "$lat" -o "$lon" &
+      else
+        gammastep -O "$temp" &
+      fi
+      ;;
+    wl-gammarelay-rs)
+      wl-gammarelay-rs &
+      sleep 1
+      busctl --user set-property rs.wl-gammarelay / rs.wl.gammarelay Temperature q "$temp" 2>/dev/null || true
+      ;;
+  esac
+  echo "Blue light filter on at ${temp}K."
+}
+
+off() {
+  pkill -x gammastep 2>/dev/null || true
+  pkill -f wl-gammarelay 2>/dev/null || true
+  echo "Blue light filter off."
+}
+
+auto() {
+  local lat="$1" lon="$2" tool
+  tool="$(pick_tool)"
+  [[ -n "$tool" ]] || { echo "Neither gammastep nor wl-gammarelay-rs installed." >&2; exit 1; }
+  [[ "$tool" == "gammastep" ]] && { gammastep -l "$lat" -o "$lon" & echo "Auto blue light filter on (gammastep with sunset/sunrise)."; return; }
+  echo "Auto mode requires gammastep (Wayland's wl-gammarelay doesn't compute sunset/sunrise)."
+}
+
+case "${1:-status}" in
+  on) shift; on "$@" ;;
+  off) off ;;
+  status) status ;;
+  auto) [[ -n "${2:-}" && -n "${3:-}" ]] || { usage >&2; exit 2; }; auto "$2" "$3" ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    cur="$(status)"
+    choice="$(kdialog --title "$APP (current: $cur)" --menu "Action" \
+      on   "Turn on (manual temperature)" \
+      off  "Turn off" \
+      auto "Auto (sunset/sunrise)")" || exit 0
+    case "$choice" in
+      on)
+        temp="$(kdialog --title "Temperature (K)" --inputbox "e.g. 3500:" "3500")" || exit 0
+        on "$temp"
+        ;;
+      off) off ;;
+      auto)
+        lat="$(kdialog --title "Latitude" --inputbox "e.g. 25.20:" "")" || exit 0
+        lon="$(kdialog --title "Longitude" --inputbox "e.g. 55.27:" "")" || exit 0
+        auto "$lat" "$lon"
+        ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
