@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Kinetix Environment Variable Editor — GUI for ~/.config/environment.d/,
+# ~/.bashrc exports, and systemctl --user set-environment.
+set -Eeuo pipefail
+APP="Kinetix Environment Editor"
+usage() {
+  cat <<'EOF'
+Kinetix Environment Variable Editor
+Usage:
+  kinetix-env list
+  kinetix-env set NAME=VALUE [--session|--file=PATH]
+  kinetix-env unset NAME [--file=PATH]
+  kinetix-env menu
+  kinetix-env --help
+
+Files managed:
+  ~/.config/environment.d/kinetix.conf  (Plasma session, sourced by systemd)
+  ~/.bashrc.kinetix  (sourced from ~/.bashrc if present)
+  Current user session (systemctl --user set-environment)
+
+--session  applies to the current user session only (lost on logout).
+EOF
+}
+
+system_file="$HOME/.config/environment.d/kinetix.conf"
+bash_file="$HOME/.bashrc.kinetix"
+mkdir -p "$(dirname "$system_file")"
+
+list_vars() {
+  echo "== systemd environment.d (Plasma session) =="
+  [[ -f "$system_file" ]] && cat "$system_file" || echo "(empty)"
+  echo
+  echo "== bashrc.kinetix =="
+  [[ -f "$bash_file" ]] && cat "$bash_file" || echo "(empty)"
+  echo
+  echo "== Current user session environment =="
+  systemctl --user show-environment 2>/dev/null | head -n 20 || true
+}
+
+set_var() {
+  local assignment="$1" target="${2:-file}"
+  case "$target" in
+    --session)
+      systemctl --user set-environment "$assignment"
+      echo "Set in current session: $assignment"
+      ;;
+    --file=*)
+      local f="${target#*=}"
+      grep -q "^export ${assignment%%=*}=" "$f" 2>/dev/null \
+        && sed -i "s|^export ${assignment%%=*}=.*|export $assignment|" "$f" \
+        || echo "export $assignment" >> "$f"
+      echo "Set in $f: $assignment"
+      ;;
+    *)
+      # default: write to both systemd env.d and bashrc.kinetix
+      grep -q "^${assignment%%=*}=" "$system_file" 2>/dev/null \
+        && sed -i "s|^${assignment%%=*}=.*|$assignment|" "$system_file" \
+        || echo "$assignment" >> "$system_file"
+      grep -q "^export ${assignment%%=*}=" "$bash_file" 2>/dev/null \
+        && sed -i "s|^export ${assignment%%=*}=.*|export $assignment|" "$bash_file" \
+        || echo "export $assignment" >> "$bash_file"
+      # Ensure ~/.bashrc sources the kinetix file.
+      grep -q 'bashrc.kinetix' "$HOME/.bashrc" 2>/dev/null || echo '[ -f ~/.bashrc.kinetix ] && source ~/.bashrc.kinetix' >> "$HOME/.bashrc"
+      echo "Set: $assignment (apply: log out/in for systemd, source ~/.bashrc for shell)"
+      ;;
+  esac
+}
+
+unset_var() {
+  local name="$1" f="${2:-$system_file}"
+  [[ "$f" == "$system_file" ]] && sed -i "/^$name=/d" "$f"
+  sed -i "/^export $name=/d" "$bash_file" 2>/dev/null || true
+  systemctl --user unset-environment "$name" 2>/dev/null || true
+  echo "Unset $name."
+}
+
+case "${1:-list}" in
+  list) list_vars ;;
+  set) shift; set_var "$1" "${2:-}" ;;
+  unset) shift; unset_var "$1" "${2:-}" ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+    list_vars > "$tmp" 2>&1
+    kdialog --title "$APP" --textbox "$tmp" 700 500
+    choice="$(kdialog --title "$APP" --menu "Action" \
+      set       "Set a variable" \
+      unset     "Unset a variable" \
+      set-session "Set in current session only")" || exit 0
+    case "$choice" in
+      set)
+        a="$(kdialog --title "NAME=VALUE" --inputbox "e.g. EDITOR=nano" "")" || exit 0
+        set_var "$a"
+        ;;
+      unset)
+        n="$(kdialog --title "Variable name" --inputbox "e.g. EDITOR" "")" || exit 0
+        unset_var "$n"
+        ;;
+      set-session)
+        a="$(kdialog --title "NAME=VALUE" --inputbox "e.g. PATH=/custom/bin:\$PATH" "")" || exit 0
+        set_var "$a" --session
+        ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

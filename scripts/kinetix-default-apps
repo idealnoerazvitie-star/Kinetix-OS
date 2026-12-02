@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Kinetix Default Apps Editor — GUI for xdg-mime and file associations.
+set -Eeuo pipefail
+APP="Kinetix Default Apps Editor"
+usage() {
+  cat <<'EOF'
+Kinetix Default Apps Editor
+Usage:
+  kinetix-default-apps list-mime [PATTERN]
+  kinetix-default-apps get-default MIMETYPE
+  kinetix-default-apps set-default MIMETYPE APP.desktop
+  kinetix-default-apps set-extension EXT APP.desktop
+  kinetix-default-apps menu
+  kinetix-default-apps --help
+EOF
+}
+
+list_mime() {
+  local pattern="${1:-}"
+  if [[ -n "$pattern" ]]; then
+    xdg-mime query 2>/dev/null
+    # xdg-mime has no list-all; use mimeapps.list + shared-mime-info.
+    grep -i "$pattern" "$HOME/.config/mimeapps.list" 2>/dev/null | head -n 40
+  else
+    cat "$HOME/.config/mimeapps.list" 2>/dev/null | head -n 60 || echo "(no mimeapps.list)"
+  fi
+}
+
+get_default() {
+  xdg-mime query default "$1" 2>&1
+}
+
+set_default() {
+  local mt="$1" app="$2"
+  xdg-mime default "$app" "$mt"
+  echo "Default for $mt -> $app"
+}
+
+set_extension() {
+  local ext="$1" app="$2" mt
+  # Resolve MIME type for the extension.
+  mt="$(xdg-mime query filetype "/tmp/x.$ext" 2>/dev/null || true)"
+  [[ -n "$mt" ]] || { echo "Could not resolve MIME for .$ext" >&2; exit 1; }
+  set_default "$mt" "$app"
+}
+
+case "${1:-list-mime}" in
+  list-mime) shift; list_mime "${1:-}" ;;
+  get-default) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; get_default "$2" ;;
+  set-default) [[ -n "${2:-}" && -n "${3:-}" ]] || { usage >&2; exit 2; }; set_default "$2" "$3" ;;
+  set-extension) [[ -n "${2:-}" && -n "${3:-}" ]] || { usage >&2; exit 2; }; set_extension "$2" "$3" ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+    list_mime > "$tmp" 2>&1
+    kdialog --title "$APP" --textbox "$tmp" 700 500
+    ext="$(kdialog --title "File extension" --inputbox "e.g. pdf, py, md:" "")" || exit 0
+    # Find available .desktop files.
+    apps="$(find /usr/share/applications "$HOME/.local/share/applications" -name '*.desktop' 2>/dev/null | xargs -I{} basename {} .desktop | sort -u | head -n 100)"
+    app="$(kdialog --title "Pick app" --combobox "App for .$ext files:" $apps)" || exit 0
+    set_extension "$ext" "$app.desktop"
+    kdialog --msgbox "Default app for .$ext set to $app."
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
