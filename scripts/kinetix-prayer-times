@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# Kinetix Prayer Times — opt-in Plasma widget data source for Islamic
+# prayer times and Qibla direction. Uses the Aladhan API (no key needed).
+set -Eeuo pipefail
+APP="Kinetix Prayer Times"
+usage() {
+  cat <<'EOF'
+Kinetix Prayer Times
+Usage:
+  kinetix-prayer-times times [LAT] [LON] [DATE]
+  kinetix-prayer-times next [LAT] [LON]
+  kinetix-prayer-times qibla [LAT] [LON]
+  kinetix-prayer-times notify [LAT] [LON]
+  kinetix-prayer-times menu
+  kinetix-prayer-times --help
+
+If LAT/LON are omitted, geo-locates via ip-api.com (no key).
+
+notify:   sends a desktop notification for the next prayer.
+menu:     kdialog-based UI showing today's times, next prayer, and Qibla.
+
+This is an opt-in convenience widget. It does not auto-start; the user
+must invoke it or schedule it via the user's crontab.
+EOF
+}
+
+geo_locate() {
+  # Returns "lat,lon" via ip-api.com (free, no key, ~45 req/min).
+  curl -s --max-time 5 'http://ip-api.com/json/?fields=query,lat,lon,city' 2>/dev/null \
+    | grep -oE '"lat":[0-9.-]+,"lon":[0-9.-]+' \
+    | sed -E 's/"lat":([0-9.-]+),"lon":([0-9.-]+)/\1 \2/'
+}
+
+fetch_times() {
+  local lat="$1" lon="$2" date="${3:-$(date -u +%d-%m-%Y)}"
+  curl -s --max-time 10 "https://api.aladhan.com/v1/timings/$date?latitude=$lat&longitude=$lon&method=2" 2>/dev/null
+}
+
+parse_times() {
+  command -v jq >/dev/null 2>&1 || { echo "jq required." >&2; exit 1; }
+  local json="$1"
+  jq -r '.data.timings | "Fajr:    \(.Fajr)\nSunrise: \(.Sunrise)\nDhuhr:   \(.Dhuhr)\nAsr:     \(.Asr)\nMaghrib: \(.Maghrib)\nIsha:    \(.Isha)"' <<<"$json"
+}
+
+next_prayer() {
+  command -v jq >/dev/null 2>&1 || return 1
+  local lat="$1" lon="$2" now_epoch
+  now_epoch="$(date +%s)"
+  json="$(fetch_times "$lat" "$lon")"
+  # Compare each prayer time to now and find the next upcoming one.
+  for p in Fajr Sunrise Dhuhr Asr Maghrib Isha; do
+    t="$(jq -r ".data.timings.$p" <<<"$json" | cut -d' ' -f1)"
+    # Combine today's date with the prayer time, convert to epoch.
+    epoch="$(date -d "today $t" +%s 2>/dev/null)"
+    if [[ -n "$epoch" && "$epoch" -gt "$now_epoch" ]]; then
+      echo "$p $t"
+      return 0
+    fi
+  done
+  # If past Isha, next prayer is tomorrow's Fajr.
+  echo "Fajr (tomorrow)"
+}
+
+qibla() {
+  # Qibla bearing from a given lat/lon to the Kaaba (21.4225, 39.8262).
+  local lat="$1" lon="$2"
+  python3 - <<EOF
+import math
+lat1 = math.radians($lat); lon1 = math.radians($lon)
+lat2 = math.radians(21.4225); lon2 = math.radians(39.8262)
+dlon = lon2 - lon1
+y = math.sin(dlon) * math.cos(lat2)
+x = math.cos(lat1)*math.sin(lat2) - math.sin(lat1)*math.cos(lat2)*math.cos(dlon)
+bearing = (math.degrees(math.atan2(y, x)) + 360) % 360
+print(f"Qibla bearing: {bearing:.1f}° (from true north)")
+EOF
+}
+
+case "${1:-menu}" in
+  times)
+    coords="${2:-$(geo_locate)} ${3:-}"
+    read -r lat lon <<<"$coords"
+    [[ -n "$lat" && -n "$lon" ]] || { echo "Could not determine location." >&2; exit 1; }
+    parse_times "$(fetch_times "$lat" "$lon" "${4:-}")"
+    ;;
+  next)
+    coords="${2:-$(geo_locate)} ${3:-}"
+    read -r lat lon <<<"$coords"
+    [[ -n "$lat" && -n "$lon" ]] || { echo "Could not determine location." >&2; exit 1; }
+    next_prayer "$lat" "$lon"
+    ;;
+  qibla)
+    coords="${2:-$(geo_locate)} ${3:-}"
+    read -r lat lon <<<"$coords"
+    [[ -n "$lat" && -n "$lon" ]] || { echo "Could not determine location." >&2; exit 1; }
+    qibla "$lat" "$lon"
+    ;;
+  notify)
+    coords="${2:-$(geo_locate)} ${3:-}"
+    read -r lat lon <<<"$coords"
+    [[ -n "$lat" && -n "$lon" ]] || exit 0
+    next="$(next_prayer "$lat" "$lon")"
+    command -v notify-send >/dev/null 2>&1 && notify-send -a "$APP" "Next prayer: $next" || echo "$next"
+    ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    coords="$(geo_locate)"
+    read -r lat lon <<<"$coords"
+    [[ -n "$lat" && -n "$lon" ]] && coords_ok=1 || coords_ok=0
+    tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+    {
+      echo "Location: ${lat:-unknown}, ${lon:-unknown}"
+      echo
+      if [[ "$coords_ok" == 1 ]]; then
+        echo "== Today's prayer times =="
+        parse_times "$(fetch_times "$lat" "$lon")"
+        echo
+        echo "Next prayer: $(next_prayer "$lat" "$lon")"
+        echo
+        qibla "$lat" "$lon"
+      else
+        echo "(Could not determine location. Set LAT/LON manually.)"
+      fi
+    } > "$tmp" 2>&1
+    kdialog --title "$APP" --textbox "$tmp" 500 400
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
