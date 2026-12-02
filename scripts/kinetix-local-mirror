@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Kinetix Local Mirror / Cache — apt-cacher-ng + Flatpak cache setup for
+# multi-machine homes/labs/schools. One machine caches updates for the LAN.
+set -Eeuo pipefail
+APP="Kinetix Local Mirror"
+usage() {
+  cat <<'EOF'
+Kinetix Local Mirror / Cache
+Usage:
+  kinetix-local-mirror install
+  kinetix-local-mirror status
+  kinetix-local-mirror client-config PROXY_IP
+  kinetix-local-mirror flatpak-cache PROXY_IP
+  kinetix-local-mirror menu
+  kinetix-local-mirror --help
+
+install:        installs apt-cacher-ng on THIS machine (becomes the cache).
+status:         shows apt-cacher-ng service + cache stats.
+client-config:  prints APT config lines for other LAN machines to use this cache.
+flatpak-cache:  prints Flatpak config for using an HTTP cache.
+EOF
+}
+
+install_acng() {
+  sudo apt update && sudo apt install -y apt-cacher-ng
+  sudo systemctl enable --now apt-cacher-ng
+  echo "apt-cacher-ng installed on this machine."
+  echo "Cache URL: http://$(hostname -I | awk '{print $1}'):3142"
+}
+
+status_acng() {
+  systemctl is-active apt-cacher-ng 2>&1 || true
+  echo
+  echo "== Cache stats =="
+  curl -s http://localhost:3142/report 2>/dev/null | head -n 30 || echo "(no report)"
+  echo
+  echo "== Cache size =="
+  du -sh /var/cache/apt-cacher-ng 2>/dev/null || true
+}
+
+client_config() {
+  local ip="$1"
+  cat <<EOF
+On each client machine, create /etc/apt/apt.conf.d/01proxy with:
+  Acquire::http::Proxy "http://$ip:3142";
+  Acquire::https::Proxy "http://$ip:3142";
+
+Then run 'sudo apt update' on the client.
+EOF
+}
+
+flatpak_cache() {
+  local ip="$1"
+  cat <<EOF
+Flatpak can use an HTTP cache via the http_proxy env var. On each client:
+  export http_proxy=http://$ip:3142
+  export https_proxy=http://$ip:3142
+  flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+
+Note: apt-cacher-ng only caches HTTP; for HTTPS it falls back to a CONNECT
+proxy. Flatpak repos are HTTPS-only on Flathub, so apt-cacher-ng is a limited
+benefit for Flatpak. A full Flatpak cache requires a local flatpak OSTree mirror
+(out of scope here).
+EOF
+}
+
+case "${1:-status}" in
+  install) install_acng ;;
+  status) status_acng ;;
+  client-config) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; client_config "$2" ;;
+  flatpak-cache) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; flatpak_cache "$2" ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    choice="$(kdialog --title "$APP" --menu "Action" \
+      install       "Install apt-cacher-ng on this machine (becomes the cache)" \
+      status        "Show cache status and stats" \
+      client-config "Print APT client config for a given IP" \
+      flatpak-cache "Print Flatpak cache config for a given IP")" || exit 0
+    case "$choice" in
+      install) install_acng ;;
+      status) tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT; status_acng > "$tmp" 2>&1; kdialog --textbox "$tmp" 700 500 ;;
+      client-config|flatpak-cache)
+        ip="$(kdialog --title "Cache server IP" --inputbox "e.g. 192.168.1.10:" "")" || exit 0
+        tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+        case "$choice" in
+          client-config) client_config "$ip" > "$tmp" ;;
+          flatpak-cache) flatpak_cache "$ip" > "$tmp" ;;
+        esac
+        kdialog --title "$APP" --textbox "$tmp" 700 500
+        ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

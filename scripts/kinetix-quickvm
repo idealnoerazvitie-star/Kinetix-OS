@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Kinetix Quick VM Launcher — Quickemu wrapper: one-click create Windows,
+# macOS, Fedora, Ubuntu VMs with sensible defaults, shared folders,
+# and a Plasma widget to start/stop.
+set -Eeuo pipefail
+APP="Kinetix Quick VM"
+usage() {
+  cat <<'EOF'
+Kinetix Quick VM Launcher
+Usage:
+  kinetix-quickvm list
+  kinetix-quickvm create windows11|macos|fedora|ubuntu|debian [NAME]
+  kinetix-quickvm start NAME
+  kinetix-quickvm stop NAME
+  kinetix-quickvm remove NAME
+  kinetix-quickvm menu
+  kinetix-quickvm --help
+
+Requires quickemu (and quickget) installed. Install:
+  sudo apt install quickemu quickget
+or via the upstream PPA.
+EOF
+}
+
+require_quickemu() { command -v quickemu >/dev/null 2>&1 || { echo "quickemu required. Install: sudo apt install quickemu quickget" >&2; exit 1; }; }
+
+vm_dir="$HOME/QuickVMs"
+mkdir -p "$vm_dir"
+
+list_vms() {
+  for d in "$vm_dir"/*/; do
+    [[ -d "$d" ]] || continue
+    name="$(basename "$d")"
+    conf="$(find "$d" -maxdepth 1 -name '*.conf' | head -1)"
+    [[ -f "$conf" ]] && echo "  $name ($conf)" || echo "  $name (no .conf)"
+  done
+}
+
+create_vm() {
+  local os="$1" name="${2:-$1-$(date +%s)}" dir="$vm_dir/$2"
+  require_quickemu
+  mkdir -p "$dir"
+  (cd "$dir" && quickget "$os" latest 2>&1 | tail -n 5)
+  echo "VM '$name' created in $dir."
+  echo "Start with: kinetix-quickvm start $name"
+}
+
+start_vm() {
+  local name="$1" dir="$vm_dir/$name"
+  [[ -d "$dir" ]] || { echo "VM not found: $name" >&2; exit 1; }
+  conf="$(find "$dir" -maxdepth 1 -name '*.conf' | head -1)"
+  [[ -f "$conf" ]] || { echo "No .conf in $dir" >&2; exit 1; }
+  (cd "$dir" && quickemu "$conf" &)
+  echo "VM '$name' starting."
+}
+
+stop_vm() {
+  local name="$1" dir="$vm_dir/$name"
+  pkill -f "$dir" 2>/dev/null || true
+  echo "VM '$name' stop signal sent."
+}
+
+remove_vm() {
+  local name="$1" dir="$vm_dir/$name"
+  [[ -d "$dir" ]] || { echo "VM not found: $name" >&2; exit 1; }
+  rm -rf "$dir"
+  echo "VM '$name' removed."
+}
+
+case "${1:-list}" in
+  list) list_vms ;;
+  create) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; create_vm "$2" "${3:-}" ;;
+  start) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; start_vm "$2" ;;
+  stop) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; stop_vm "$2" ;;
+  remove) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; remove_vm "$2" ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    choice="$(kdialog --title "$APP" --menu "Action" \
+      create  "Create a new VM" \
+      start   "Start a VM" \
+      stop    "Stop a VM" \
+      remove  "Remove a VM" \
+      list    "List VMs")" || exit 0
+    case "$choice" in
+      create)
+        os="$(kdialog --title "OS" --menu "Pick OS" \
+          windows11 Windows11 \
+          macos     macOS \
+          fedora    Fedora \
+          ubuntu    Ubuntu \
+          debian    Debian)" || exit 0
+        name="$(kdialog --title "VM name" --inputbox "e.g. win11-test:" "")" || exit 0
+        create_vm "$os" "$name"
+        ;;
+      start|stop|remove)
+        list="$(for d in "$vm_dir"/*/; do [[ -d "$d" ]] && basename "$d"; done)"
+        name="$(kdialog --title "Pick VM" --menu "VMs" $list)" || exit 0
+        case "$choice" in
+          start) start_vm "$name" ;;
+          stop) stop_vm "$name" ;;
+          remove)
+            kdialog --warningyesno "Remove VM '$name' and delete its disk?" || exit 0
+            remove_vm "$name"
+            ;;
+        esac
+        ;;
+      list) tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT; list_vms > "$tmp"; kdialog --textbox "$tmp" 500 400 ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
