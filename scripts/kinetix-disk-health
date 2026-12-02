@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Kinetix Disk Health Monitor — smartctl wrapper that reports SSD wear,
+# HDD bad sectors, temperature, and trips alerts on SMART failures.
+set -Eeuo pipefail
+APP="Kinetix Disk Health Monitor"
+usage() {
+  cat <<'EOF'
+Kinetix Disk Health Monitor
+Usage:
+  kinetix-disk-health status
+  kinetix-disk-health details DEVICE
+  kinetix-disk-health alert-check
+  kinetix-disk-health menu
+  kinetix-disk-health --help
+
+Requires smartmontools (apt install smartmontools).
+EOF
+}
+
+require_smartctl() { command -v smartctl >/dev/null 2>&1 || { echo "smartmontools required. Install: sudo apt install smartmontools" >&2; exit 1; }; }
+
+list_disks() {
+  lsblk -dlnpo NAME,TYPE,MODEL,SIZE,TRAN 2>/dev/null | awk '$2=="disk"{print}'
+}
+
+status() {
+  require_smartctl
+  while read -r dev _ model size tran; do
+    echo "== $dev ($model, $size, $tran) =="
+    health="$(sudo smartctl -H "$dev" 2>/dev/null | grep -i 'result' || echo 'unknown')"
+    echo "  Health: $health"
+    # SSD wear (Percentage Used) — NVMe and SATA use different attributes.
+    wear="$(sudo smartctl -A "$dev" 2>/dev/null | grep -iE 'Percentage Used|Wear Leveling|Media Wearout' || echo 'n/a')"
+    echo "  Wear: $wear"
+    temp="$(sudo smartctl -A "$dev" 2>/dev/null | grep -iE 'Temperature:' | head -1 || echo 'n/a')"
+    echo "  Temp: $temp"
+    realloc="$(sudo smartctl -A "$dev" 2>/dev/null | grep -iE 'Reallocated_Sector' | awk '{print $10}' || echo 0)"
+    echo "  Reallocated sectors: ${realloc:-0}"
+    echo
+  done < <(list_disks)
+}
+
+alert_check() {
+  require_smartctl
+  alerts=0
+  while read -r dev _ _ _ _; do
+    result="$(sudo smartctl -H "$dev" 2>/dev/null | grep -i 'PASSED|FAIL' | head -1)"
+    if echo "$result" | grep -qi 'FAIL'; then
+      echo "ALERT: $dev SMART check FAILED. Back up immediately."
+      alerts=$((alerts+1))
+    fi
+  done < <(list_disks)
+  if (( alerts == 0 )); then echo "All disks PASSED SMART check."; fi
+}
+
+case "${1:-status}" in
+  status) status ;;
+  details) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; require_smartctl; sudo smartctl -a "$2" ;;
+  alert-check) alert_check ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+    status > "$tmp" 2>&1
+    kdialog --title "$APP" --textbox "$tmp" 800 600
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
