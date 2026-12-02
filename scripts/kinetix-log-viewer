@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Kinetix Log Viewer — journalctl GUI with saved searches, severity
+# filters, time range, per-unit view.
+set -Eeuo pipefail
+APP="Kinetix Log Viewer"
+usage() {
+  cat <<'EOF'
+Kinetix Log Viewer
+Usage:
+  kinetix-log-viewer [OPTIONS]
+    --unit=UNIT          filter by systemd unit
+    --priority=LEVEL     emerg|alert|crit|err|warning|notice|info|debug
+    --since=TIME         e.g. "1 hour ago", "today", "2026-01-01"
+    --until=TIME
+    --grep=PATTERN       grep filter
+    -n N                 tail N lines (default 200)
+    --gui                open in kdialog textbox
+    --save-search NAME   save current filter set as NAME
+    --list-searches
+  kinetix-log-viewer --help
+EOF
+}
+
+unit=""; priority=""; since=""; until=""; grep_pat=""; n=200; gui=0; save_name=""; list_searches=0
+while (($#)); do
+  case "$1" in
+    --unit=*) unit="${1#*=}" ;;
+    --priority=*) priority="${1#*=}" ;;
+    --since=*) since="${1#*=}" ;;
+    --until=*) until="${1#*=}" ;;
+    --grep=*) grep_pat="${1#*=}" ;;
+    -n) n="${2:-200}"; shift ;;
+    --gui) gui=1 ;;
+    --save-search) save_name="${2:-}"; shift ;;
+    --list-searches) list_searches=1 ;;
+    --help|-h) usage; exit 0 ;;
+    *) echo "Unknown: $1" >&2; usage >&2; exit 2 ;;
+  esac
+  shift
+done
+
+search_dir="$HOME/.config/kinetix/log-searches"
+mkdir -p "$search_dir"
+
+if (( list_searches )); then
+  ls -1 "$search_dir"/*.conf 2>/dev/null | xargs -n1 basename 2>/dev/null | sed 's/\.conf$//' || echo "(none)"
+  exit 0
+fi
+
+if [[ -n "$save_name" ]]; then
+  cat > "$search_dir/$save_name.conf" <<EOF
+unit=$unit
+priority=$priority
+since=$since
+until=$until
+grep=$grep_pat
+n=$n
+EOF
+  echo "Saved search '$save_name'."
+  exit 0
+fi
+
+args=(--no-pager -n "$n")
+[[ -n "$unit" ]] && args+=( -u "$unit" )
+[[ -n "$priority" ]] && args+=( -p "$priority" )
+[[ -n "$since" ]] && args+=( --since "$since" )
+[[ -n "$until" ]] && args+=( --until "$until" )
+[[ -n "$grep_pat" ]] && args+=( -g "$grep_pat" )
+
+out="$(journalctl "${args[@]}" 2>&1)"
+
+if (( gui )); then
+  command -v kdialog >/dev/null 2>&1 || { echo "$out"; exit 0; }
+  tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+  printf '%s\n' "$out" > "$tmp"
+  kdialog --title "$APP" --textbox "$tmp" 900 700
+else
+  printf '%s\n' "$out"
+fi

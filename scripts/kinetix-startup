@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Kinetix Startup Manager — unified GUI for XDG autostart, systemd user
+# units, and cron. Enable/disable/reorder, see what each entry does.
+set -Eeuo pipefail
+APP="Kinetix Startup Manager"
+usage() {
+  cat <<'EOF'
+Kinetix Startup Manager
+Usage:
+  kinetix-startup list
+  kinetix-startup enable|disable ENTRY
+  kinetix-startup boot-profile
+  kinetix-startup menu
+  kinetix-startup --help
+
+Lists entries from:
+  - ~/.config/autostart/*.desktop (XDG autostart)
+  - systemctl --user list-unit-files (enabled user units)
+  - crontab -l (current user's cron, @reboot lines)
+EOF
+}
+
+list_entries() {
+  echo "== XDG autostart (~/.config/autostart) =="
+  for f in "$HOME/.config/autostart"/*.desktop; do
+    [[ -f "$f" ]] || continue
+    name="$(grep -m1 '^Name=' "$f" | cut -d= -f2-)"
+    exec_="$(grep -m1 '^Exec=' "$f" | cut -d= -f2-)"
+    hidden="$(grep -m1 '^Hidden=' "$f" | cut -d= -f2-)"
+    [[ "$hidden" == "true" ]] && state="disabled" || state="enabled"
+    printf '  [%s] %s — %s\n' "$state" "$name" "$exec_"
+  done
+  echo
+  echo "== systemd user units (enabled) =="
+  systemctl --user list-unit-files --state=enabled --no-pager --no-legend 2>/dev/null | awk '{print "  [enabled] " $1}' | head -n 30
+  echo
+  echo "== cron @reboot entries =="
+  crontab -l 2>/dev/null | grep '@reboot' | sed 's/^/  /' || echo "  (none)"
+}
+
+enable_entry() {
+  local f="$HOME/.config/autostart/$1.desktop"
+  [[ -f "$f" ]] || { echo "Not found: $1" >&2; exit 1; }
+  sed -i 's/^Hidden=true/Hidden=false/' "$f"
+  sed -i '/^Hidden=/d' "$f"
+  echo "$1 enabled."
+}
+
+disable_entry() {
+  local f="$HOME/.config/autostart/$1.desktop"
+  [[ -f "$f" ]] || { echo "Not found: $1" >&2; exit 1; }
+  grep -q '^Hidden=' "$f" && sed -i 's/^Hidden=.*/Hidden=true/' "$f" || echo 'Hidden=true' >> "$f"
+  echo "$1 disabled."
+}
+
+boot_profile() {
+  echo "== Boot profiling (systemd-analyze) =="
+  systemd-analyze 2>&1 | head -n 5
+  echo
+  echo "== Slowest units at boot =="
+  systemd-analyze blame --no-pager 2>&1 | head -n 15
+}
+
+case "${1:-list}" in
+  list) list_entries ;;
+  enable) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; enable_entry "$2" ;;
+  disable) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; disable_entry "$2" ;;
+  boot-profile) boot_profile ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+    list_entries > "$tmp" 2>&1
+    kdialog --title "$APP" --textbox "$tmp" 800 600
+    boot_profile > "$tmp" 2>&1
+    kdialog --title "$APP — boot profile" --textbox "$tmp" 800 600
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
