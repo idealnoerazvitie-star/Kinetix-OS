@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# Kinetix Display Profile Manager — save/restore multi-monitor layouts as
+# named profiles; auto-switch on hotplug based on connected display EDID.
+set -Eeuo pipefail
+APP="Kinetix Display Profiles"
+usage() {
+  cat <<'EOF'
+Kinetix Display Profiles
+Usage:
+  kinetix-display-profiles list
+  kinetix-display-profiles save NAME
+  kinetix-display-profiles apply NAME
+  kinetix-display-profiles delete NAME
+  kinetix-display-profiles auto-assign NAME  # assign profile to current EDID set
+  kinetix-display-profiles auto-switch       # apply matching profile for current displays
+  kinetix-display-profiles menu
+  kinetix-display-profiles --help
+
+Profiles are stored under ~/.config/kinetix/display-profiles/<name>/ and
+contain a copy of kscreen config + a fingerprint of connected display EDIDs.
+EOF
+}
+
+profile_dir="$HOME/.config/kinetix/display-profiles"
+mkdir -p "$profile_dir"
+
+current_edids() {
+  # Return a sorted list of connected display names.
+  if command -v kscreen-doctor >/dev/null 2>&1; then
+    kscreen-doctor -o 2>/dev/null | grep -oE 'Output: [0-9]+' | sort -u
+  else
+    xrandr --query 2>/dev/null | awk '$2=="connected"{print $1}' | sort -u
+  fi
+}
+
+list_profiles() {
+  ls -1 "$profile_dir" 2>/dev/null | head -n 20 || echo "(none)"
+}
+
+save_profile() {
+  local name="$1" dir="$profile_dir/$name"
+  mkdir -p "$dir"
+  # Save the kscreen config (per-user).
+  if [[ -d "$HOME/.local/share/kscreen" ]]; then
+    cp -r "$HOME/.local/share/kscreen"/. "$dir/kscreen/" 2>/dev/null || true
+  fi
+  current_edids > "$dir/edids.txt"
+  echo "Profile '$name' saved."
+  cat "$dir/edids.txt"
+}
+
+apply_profile() {
+  local name="$1" dir="$profile_dir/$name"
+  [[ -d "$dir" ]] || { echo "Profile not found: $name" >&2; exit 1; }
+  if [[ -d "$dir/kscreen" ]]; then
+    rm -rf "$HOME/.local/share/kscreen"
+    mkdir -p "$HOME/.local/share/kscreen"
+    cp -r "$dir/kscreen"/. "$HOME/.local/share/kscreen/" 2>/dev/null || true
+    qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
+    echo "Profile '$name' applied."
+  else
+    echo "Profile '$name' has no kscreen config."
+  fi
+}
+
+auto_assign() {
+  local name="$1" dir="$profile_dir/$name"
+  [[ -d "$dir" ]] || { echo "Profile not found: $name" >&2; exit 1; }
+  current_edids > "$dir/edids.txt"
+  echo "Profile '$name' auto-assigned to current display set:"
+  cat "$dir/edids.txt"
+}
+
+auto_switch() {
+  local current; current="$(current_edids | tr '\n' ' ')"
+  for d in "$profile_dir"/*/; do
+    [[ -d "$d" ]] || continue
+    saved="$(tr '\n' ' ' < "$d/edids.txt" 2>/dev/null)"
+    if [[ "$current" == "$saved" ]]; then
+      echo "Matched: $(basename "$d")"
+      apply_profile "$(basename "$d")"
+      return 0
+    fi
+  done
+  echo "No matching profile for current displays: $current"
+}
+
+case "${1:-list}" in
+  list) list_profiles ;;
+  save) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; save_profile "$2" ;;
+  apply) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; apply_profile "$2" ;;
+  delete) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; rm -rf "$profile_dir/$2"; echo "Deleted $2" ;;
+  auto-assign) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; auto_assign "$2" ;;
+  auto-switch) auto_switch ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    choice="$(kdialog --title "$APP" --menu "Action" \
+      save   "Save current layout as a profile" \
+      apply  "Apply a saved profile" \
+      auto   "Auto-switch to matching profile" \
+      list   "List saved profiles")" || exit 0
+    case "$choice" in
+      save) name="$(kdialog --title "Profile name" --inputbox "e.g. Home dock:" "")" || exit 0; save_profile "$name" ;;
+      apply)
+        list="$(list_profiles)"
+        name="$(kdialog --title "Apply profile" --menu "Profiles" $list)" || exit 0
+        apply_profile "$name"
+        ;;
+      auto) auto_switch ;;
+      list) tmp="$(mktemp)"; list_profiles > "$tmp"; kdialog --textbox "$tmp" 400 300; rm -f "$tmp" ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac

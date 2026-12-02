@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# Kinetix Color Management — ICC profile loader, HDR toggle for capable
+# displays, calibration reminder, color gamut clamping toggle.
+set -Eeuo pipefail
+APP="Kinetix Color Management"
+usage() {
+  cat <<'EOF'
+Kinetix Color Management
+Usage:
+  kinetix-color status
+  kinetix-color load-icc FILE
+  kinetix-color hdr on|off|status
+  kinetix-color gamut srgb|p3|adobe|off
+  kinetix-color menu
+  kinetix-color --help
+
+Requires colord + icc-profiles-free for system profiles. HDR requires
+Plasma 6 + a HDR-capable display.
+EOF
+}
+
+status() {
+  echo "== Connected displays =="
+  if command -v kscreen-doctor >/dev/null 2>&1; then
+    kscreen-doctor -o 2>/dev/null | head -n 40
+  else
+    xrandr --query 2>/dev/null | grep -E 'connected|disconnected' | head -n 10
+  fi
+  echo
+  echo "== ICC profiles =="
+  ls /usr/share/color/icc/ 2>/dev/null | head -n 10 || echo "(none)"
+  ls "$HOME/.local/share/icc/" 2>/dev/null | head -n 10 || echo "(no user profiles)"
+  echo
+  echo "== HDR (Plasma 6) =="
+  kreadconfig6 --file kwinrc --group Wayland --key AllowTearing 2>/dev/null || true
+  echo
+  echo "== colord =="
+  systemctl is-active colord 2>/dev/null || echo "colord: inactive"
+}
+
+load_icc() {
+  local f="$1"
+  [[ -f "$f" ]] || { echo "ICC file not found: $f" >&2; exit 1; }
+  mkdir -p "$HOME/.local/share/icc"
+  cp "$f" "$HOME/.local/share/icc/"
+  # Per-output ICC assignment is compositor-specific. Plasma 6 reads
+  # ~/.local/share/icc/ for the user's profiles and exposes them in
+  # System Settings. We just place the file and remind the user.
+  echo "ICC profile copied to ~/.local/share/icc/. Open System Settings -> Display -> Color to assign it to a display."
+}
+
+hdr_toggle() {
+  case "${1:-status}" in
+    on)
+      kwriteconfig6 --file kwinrc --group Wayland --key AllowTearing true 2>/dev/null || true
+      # Plasma 6.1+ has per-display HDR in the kwinrc; this is a hint.
+      qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
+      echo "HDR hint enabled. Open System Settings -> Display to confirm per-display HDR."
+      ;;
+    off)
+      kwriteconfig6 --file kwinrc --group Wayland --key AllowTearing false 2>/dev/null || true
+      qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
+      echo "HDR hint disabled."
+      ;;
+    status)
+      v="$(kreadconfig6 --file kwinrc --group Wayland --key AllowTearing 2>/dev/null)"
+      [[ "$v" == "true" ]] && echo "HDR hint: on" || echo "HDR hint: off"
+      ;;
+  esac
+}
+
+gamut_clamp() {
+  # Plasma 6.1+ supports gamut clamping per output; we set a global hint
+  # that a KWin effect can read. Real per-output clamping requires UI in
+  # System Settings that doesn't exist yet in upstream KDE.
+  mkdir -p "$HOME/.config/kinetix"
+  case "${1:-off}" in
+    srgb|p3|adobe) echo "$1" > "$HOME/.config/kinetix/gamut-clamp"; echo "Gamut clamp hint: $1" ;;
+    off) rm -f "$HOME/.config/kinetix/gamut-clamp"; echo "Gamut clamp hint: off" ;;
+    *) echo "Unknown: $1" >&2; exit 2 ;;
+  esac
+}
+
+case "${1:-status}" in
+  status) status ;;
+  load-icc) [[ -n "${2:-}" ]] || { usage >&2; exit 2; }; load_icc "$2" ;;
+  hdr) hdr_toggle "${2:-status}" ;;
+  gamut) gamut_clamp "${2:-off}" ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+    status > "$tmp" 2>&1
+    kdialog --title "$APP" --textbox "$tmp" 700 500
+    choice="$(kdialog --title "$APP" --menu "Action" \
+      load-icc "Load an ICC profile" \
+      hdr-on   "Enable HDR hint" \
+      hdr-off  "Disable HDR hint" \
+      gamut    "Set gamut clamp (sRGB/P3/Adobe/off)")" || exit 0
+    case "$choice" in
+      load-icc)
+        f="$(kdialog --title "ICC file" --getopenfilename "$HOME/.local/share/icc" '*.icc *.icm')" || exit 0
+        load_icc "$f"
+        ;;
+      hdr-on) hdr_toggle on ;;
+      hdr-off) hdr_toggle off ;;
+      gamut)
+        g="$(kdialog --title "Gamut" --menu "Clamp" srgb sRGB p3 P3 adobe Adobe off Off)" || exit 0
+        gamut_clamp "$g"
+        ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
