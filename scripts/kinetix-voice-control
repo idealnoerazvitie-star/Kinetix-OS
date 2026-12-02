@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
 # Kinetix Voice Control — Whisper (local) transcribe + LLM → Plasma action.
-# Listens for 5 seconds, transcribes, matches to a Plasma action.
-# Requires: whisper (pip install openai-whisper), ffmpeg, kdialog.
 set -Eeuo pipefail
 usage() {
   cat <<'EOF'
@@ -25,20 +23,23 @@ Recognized phrases (case-insensitive substring match):
 EOF
 }
 
-voice_out="/tmp/kinetix-voice-out"
+out_dir="/tmp/kinetix-voice-out"
+mkdir -p "$out_dir"
+
 record() {
-  local secs="${1:-5}" out="/tmp/kinetix-voice.wav"
+  local secs="${1:-5}" out="$out_dir/voice.wav"
   arecord -f cd -d "$secs" -q "$out" 2>/dev/null || ffmpeg -f alsa -i default -t "$secs" -y "$out" 2>/dev/null
   echo "$out"
 }
 
 transcribe() {
   command -v whisper >/dev/null 2>&1 || { echo "whisper not installed." >&2; return 1; }
-  # whisper requires the output directory to exist before writing.
-  mkdir -p "$voice_out"
-  rm -f "$voice_out"/*.txt 2>/dev/null || true
-  whisper "$1" --model tiny --language en --output_format txt --output_dir "$voice_out" 2>/dev/null
-  cat "$voice_out"/*.txt 2>/dev/null | tr -d '\n' | tr '[:upper:]' '[:lower:]'
+  # Whisper writes <basename>.txt next to the input; reuse a stable basename
+  # so we can find the output.
+  whisper "$1" --model tiny --language en --output_format txt --output_dir "$out_dir" 2>/dev/null
+  local txt="$out_dir/$(basename "${1%.*}").txt"
+  [[ -f "$txt" ]] || return 1
+  tr -d '\n' < "$txt" | tr '[:upper:]' '[:lower:]'
 }
 
 act() {

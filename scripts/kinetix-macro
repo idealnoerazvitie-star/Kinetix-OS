@@ -23,9 +23,10 @@ Format: [{"type":"key","key":"enter","delay":50},
 Wayland: requires ydotool (and ydotoold running).
 X11:     requires xdotool.
 
-record writes a valid JSON placeholder that you can edit. Neither ydotool
-nor xdotool has a built-in input recorder, so the placeholder is a starting
-point for manual editing.
+Note: 'record' writes a valid JSON placeholder that the user edits
+manually via 'edit'. Neither ydotool nor xdotool have a built-in input
+recorder, so this tool cannot capture real input automatically — the
+placeholder is a starting point for hand-written macros.
 EOF
 }
 
@@ -43,36 +44,24 @@ pick_tool() {
 }
 
 record() {
-  local name="$1" secs="${2:-10}" tool
+  local name="$1" secs="${2:-10}" tool out
   tool="$(pick_tool)"
   [[ -n "$tool" ]] || { echo "Neither ydotool nor xdotool installed." >&2; exit 1; }
-  local out="$macro_dir/$name.json"
-  echo "Recording $secs seconds of input to $out..."
-  echo "(Input capture is approximate; for precise macros, edit the JSON by hand.)"
-  # Write a VALID JSON placeholder. Neither ydotool nor xdotool has a built-in
-  # recorder, so the user edits this file manually. The placeholder must be
-  # valid JSON so that 'play' doesn't fail with a jq parse error before editing.
-  case "$tool" in
-    ydotool)
-      cat > "$out" <<'EOF'
+  out="$macro_dir/$name.json"
+  # Write a valid JSON placeholder. ydotool/xdotool have no recorder, so the
+  # user must edit this file by hand to describe the desired macro.
+  cat > "$out" <<'JSON'
 [
-  {"type": "key", "key": "enter", "delay": 50}
+  {"type": "key", "key": "enter", "delay": 50},
+  {"type": "type", "text": "hello", "delay": 30},
+  {"type": "click", "button": 1, "x": 100, "y": 200, "delay": 50}
 ]
-EOF
-      ;;
-    xdotool)
-      cat > "$out" <<'EOF'
-[
-  {"type": "key", "key": "Return", "delay": 50}
-]
-EOF
-      ;;
-  esac
-  # Sleep to simulate the recording window (gives the user time to plan).
+JSON
+  echo "Placeholder macro written to $out." >&2
+  echo "(ydotool/xdotool have no recorder; edit the file by hand to describe your macro.)" >&2
+  echo "Waiting $secs seconds (for visual feedback) before returning..."
   sleep "$secs"
-  echo "Placeholder macro written to $out."
-  echo "Edit it with: kinetix-macro edit $name"
-  echo "Then play it with: kinetix-macro play $name"
+  echo "Edit with: kinetix-macro edit $name"
 }
 
 play() {
@@ -81,8 +70,8 @@ play() {
   tool="$(pick_tool)"
   [[ -n "$tool" ]] || { echo "Neither ydotool nor xdotool installed." >&2; exit 1; }
   command -v jq >/dev/null 2>&1 || { echo "jq required to parse macro JSON." >&2; exit 1; }
-  # Validate JSON before replaying.
-  jq empty "$f" 2>/dev/null || { echo "Invalid JSON in $f. Edit it with: kinetix-macro edit $name" >&2; exit 1; }
+  # Validate JSON first so we get a clean error rather than a jq parse traceback.
+  jq empty "$f" 2>/dev/null || { echo "Macro file $f is not valid JSON. Edit it: kinetix-macro edit $name" >&2; exit 1; }
   local n i type key text button x y delay
   n="$(jq 'length' "$f")"
   for ((i=0; i<n; i++)); do
