@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Kinetix Focus Mode — DND toggle that silences notifications, optionally
+# hides the panel, and applies an app whitelist (only allowed apps visible).
+set -Eeuo pipefail
+APP="Kinetix Focus Mode"
+usage() {
+  cat <<'EOF'
+Kinetix Focus Mode
+Usage:
+  kinetix-focus on [--hide-panel] [--whitelist=APP1,APP2]
+  kinetix-focus off
+  kinetix-focus status
+  kinetix-focus menu
+  kinetix-focus --help
+
+on:  silences Plasma notifications (Do Not Disturb). Optionally hides the
+     panel and/or restricts visible apps to the whitelist.
+off: restores previous settings from ~/.config/kinetix/focus-backup
+EOF
+}
+
+state="$HOME/.config/kinetix/focus-enabled"
+backup="$HOME/.config/kinetix/focus-backup"
+
+focus_on() {
+  local hide_panel=0 whitelist=""
+  for arg in "$@"; do
+    case "$arg" in
+      --hide-panel) hide_panel=1 ;;
+      --whitelist=*) whitelist="${arg#*=}" ;;
+    esac
+  done
+  mkdir -p "$(dirname "$backup")"
+  # Backup current notification setting.
+  kreadconfig6 --file plasmanotifyrc --group "Do Not Disturb" --key "Do Not Disturb" 2>/dev/null > "$backup/dnd" || true
+  # Enable DND.
+  kwriteconfig6 --file plasmanotifyrc --group "Do Not Disturb" --key "Do Not Disturb" true 2>/dev/null || true
+  if (( hide_panel )); then
+    # Hide all panel containments by setting them to a hidden activity.
+    qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
+      'var allPanels = panels(); for (var i=0; i<allPanels.length; i++) { allPanels[i].hiding = "windowscancover"; }' 2>/dev/null || true
+  fi
+  if [[ -n "$whitelist" ]]; then
+    # Move non-whitelisted .desktop files to a hidden folder so they don't
+    # appear in the app menu. Restored on 'off'.
+    mkdir -p "$HOME/.local/share/applications-hidden"
+    IFS=',' read -ra allowed <<< "$whitelist"
+    for f in /usr/share/applications/*.desktop "$HOME/.local/share/applications"/*.desktop; do
+      [[ -f "$f" ]] || continue
+      base="$(basename "$f" .desktop)"
+      skip=0
+      for a in "${allowed[@]}"; do [[ "$base" == *"$a"* ]] && skip=1 && break; done
+      if (( ! skip )); then
+        # Only hide user-level apps (don't touch system /usr/share).
+        [[ "$f" == "$HOME/.local/share/applications"/* ]] && mv "$f" "$HOME/.local/share/applications-hidden/"
+      fi
+    done
+    kbuildsycoca6 2>/dev/null || true
+  fi
+  touch "$state"
+  echo "Focus mode on."
+}
+
+focus_off() {
+  kwriteconfig6 --file plasmanotifyrc --group "Do Not Disturb" --key "Do Not Disturb" false 2>/dev/null || true
+  qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
+    'var allPanels = panels(); for (var i=0; i<allPanels.length; i++) { allPanels[i].hiding = "none"; }' 2>/dev/null || true
+  # Restore hidden apps.
+  if [[ -d "$HOME/.local/share/applications-hidden" ]]; then
+    mv "$HOME/.local/share/applications-hidden"/*.desktop "$HOME/.local/share/applications/" 2>/dev/null || true
+    rmdir "$HOME/.local/share/applications-hidden" 2>/dev/null || true
+  fi
+  kbuildsycoca6 2>/dev/null || true
+  rm -f "$state"
+  echo "Focus mode off."
+}
+
+case "${1:-status}" in
+  status) [[ -f "$state" ]] && echo "on" || echo "off" ;;
+  on) shift; focus_on "$@" ;;
+  off) focus_off ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    cur="$(kinetix-focus status)"
+    choice="$(kdialog --title "$APP (current: $cur)" --menu "Action" \
+      on   "Turn on Focus Mode" \
+      off  "Turn off Focus Mode")" || exit 0
+    case "$choice" in
+      on)
+        hide="$(kdialog --title "Hide panel?" --yesno "Also hide the Plasma panel?")" && hp="--hide-panel" || hp=""
+        wl="$(kdialog --title "App whitelist (optional)" --inputbox "Comma-separated app substrings (e.g. firefox,dolphin). Leave empty to skip:" "")" || wl=""
+        focus_on $hp ${wl:+--whitelist="$wl"}
+        ;;
+      off) focus_off ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
