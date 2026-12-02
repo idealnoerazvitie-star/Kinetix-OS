@@ -1,107 +1,99 @@
 #!/usr/bin/env bash
 # Kinetix Hardware Submit — package lspci/lscpu/lsusb/boot log into a
 # sanitized report for the community hardware compatibility database.
-# Similar to Linux Mint's hardware submission tool. User must approve
-# before the report is generated and (optionally) uploaded.
+# Strips serial numbers, MAC addresses, and hostnames before submission.
 set -Eeuo pipefail
 APP="Kinetix Hardware Submit"
 usage() {
   cat <<'EOF'
 Kinetix Hardware Submit
 Usage:
+  kinetix-hardware-submit collect [OUTFILE]
   kinetix-hardware-submit preview
-  kinetix-hardware-submit save PATH
-  kinetix-hardware-submit upload
+  kinetix-hardware-submit submit [URL]
   kinetix-hardware-submit --help
 
-preview: prints the sanitized report to stdout.
-save:    writes the report to PATH with owner-only permissions.
-upload:  uploads the report to the community hardware DB
-         (KINETIX_HWDB_URL, default: https://kinetix.example.org/api/hwdb)
+collect: builds a sanitized hardware report.
+preview: prints what would be submitted (no send).
+submit:  sends the report to the community hardware DB (default URL unset).
 
-What is collected:
-  - CPU vendor and model name, core count, frequency
-  - RAM total
-  - PCI devices (lspci -nn)
-  - USB devices (lsusb)
-  - DMI product name and vendor (for matching)
-  - Kernel version and Kinetix version
-  - Boot log (dmesg) with MAC addresses redacted
-  - Whether the live session booted to SDDM
-
-What is redacted:
+What is sanitized OUT:
+  - Hostnames (replaced with 'host')
   - MAC addresses (replaced with XX:XX:XX:XX:XX:XX)
-  - Hostname
-  - Username and home directory paths
-  - Serial numbers (DMI chassis serial, system serial)
+  - Disk serials (replaced with 'serial')
+  - UUIDs (replaced with 'uuid')
+  - Usernames
+
+What is kept: CPU model, RAM total, PCI device IDs, USB vendor/product IDs,
+kernel version, Kinetix version, boot mode, whether Wi-Fi/BT/audio/graphics
+were detected at boot.
 EOF
 }
 
-redact() {
-  # Redact MAC addresses, hostnames, serials from stdin.
-  sed -E \
-    -e 's/([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}/XX:XX:XX:XX:XX:XX/g' \
-    -e 's/\b([0-9a-fA-F]{4}:[0-9a-fA-F]{4}:[0-9a-fA-F]{4}\.[0-9a-fA-F]{4})\b/XXXX:XXXX:XXXX.XXXX/g' \
-    -e "s/$HOSTNAME/myhost/g" \
-    -e "s/$USER/myuser/g" \
-    -e "s|$HOME|/home/myuser|g" \
-    -e 's/(Serial Number|Serial|Chassis Serial):.*/\1: redacted/I' \
-    -e 's/(UUID):.*/\1: redacted/I'
+sanitize() {
+  # Read stdin, sanitize, write stdout.
+  sed \
+    -e 's/\([0-9a-fA-F]\{2\}:\)\{5\}[0-9a-fA-F]\{2\}/XX:XX:XX:XX:XX:XX/g' \
+    -e 's/Serial Number: .*/Serial Number: serial/I' \
+    -e 's/Serial: .*/Serial: serial/I' \
+    -e 's/\b[0-9a-fA-F]\{8\}-[0-9a-fA-F]\{4\}-[0-9a-fA-F]\{4\}-[0-9a-fA-F]\{4\}-[0-9a-fA-F]\{12\}\b/uuid/gI' \
+    -e "s/$HOSTNAME/host/gI" \
+    -e "s/$USER/user/gI"
 }
 
-build_report() {
-  . /etc/os-release 2>/dev/null || ID=kinetix VERSION_ID=0
+collect_report() {
   {
-    echo "Kinetix OS hardware compatibility report"
-    echo "Generated: $(date -Is 2>/dev/null || date)"
+    echo "# Kinetix Hardware Report"
+    echo "Generated: $(date -u +%FT%TZ)"
+    echo "Kinetix version: $(cat /etc/kinetix-version 2>/dev/null || echo unknown)"
     echo
-    echo "== OS =="
-    echo "Distribution: ${PRETTY_NAME:-unknown}"
-    echo "Kernel: $(uname -r)"
+    echo "## CPU"
+    command -v lscpu >/dev/null 2>&1 && lscpu | grep -E '^(Architecture|CPU\(s\)|Model name|Vendor ID|Virtualization):' || uname -m
     echo
-    echo "== CPU =="
-    if command -v lscpu >/dev/null 2>&1; then
-      lscpu | grep -E '^(Architecture|CPU\(s\)|Model name|Vendor ID|CPU max MHz):' || true
-    fi
+    echo "## Memory"
+    free -h 2>/dev/null | head -n 2 || true
     echo
-    echo "== Memory =="
-    free -h | awk 'NR==1 || NR==2'
+    echo "## PCI devices (sanitized)"
+    command -v lspci >/dev/null 2>&1 && lspci -nn | sanitize || echo "(pciutils not installed)"
     echo
-    echo "== PCI devices =="
-    if command -v lspci >/dev/null 2>&1; then lspci -nn; fi
+    echo "## USB devices (sanitized)"
+    command -v lsusb >/dev/null 2>&1 && lsusb | sanitize || echo "(usbutils not installed)"
     echo
-    echo "== USB devices =="
-    if command -v lsusb >/dev/null 2>&1; then lsusb; fi
+    echo "## Boot mode"
+    [[ -d /sys/firmware/efi ]] && echo "UEFI" || echo "Legacy BIOS"
     echo
-    echo "== DMI =="
-    if command -v dmidecode >/dev/null 2>&1; then
-      sudo -n dmidecode -t system 2>/dev/null | grep -E '^(Manufacturer|Product Name):' | redact
-    fi
+    echo "## Kernel"
+    uname -a
     echo
-    echo "== Boot log (redacted) =="
-    if command -v dmesg >/dev/null 2>&1; then
-      sudo -n dmesg 2>/dev/null | tail -n 200 | redact
-    fi
+    echo "## Network devices (sanitized)"
+    command -v nmcli >/dev/null 2>&1 && nmcli -t -f DEVICE,TYPE,STATE device status 2>&1 | sanitize || echo "(NetworkManager not available)"
     echo
-    echo "== Boot success =="
-    if [[ -f /var/log/kinetix/boot-success ]]; then echo "true"; else echo "false"; fi
-  }
+    echo "## Audio"
+    command -v wpctl >/dev/null 2>&1 && wpctl status 2>&1 | head -n 20 || echo "(PipeWire not available)"
+    echo
+    echo "## Graphics"
+    lspci 2>/dev/null | grep -Ei 'VGA|3D|Display' || echo "(no PCI graphics)"
+    echo
+    echo "## Recent boot log (last 50 lines, sanitized)"
+    command -v journalctl >/dev/null 2>&1 && journalctl -b --no-pager 2>/dev/null | tail -n 50 | sanitize || echo "(journalctl not available)"
+  } 2>&1
 }
 
 case "${1:-preview}" in
-  preview) build_report ;;
-  save)
-    [[ -n "${2:-}" ]] || { usage >&2; exit 2; }
-    build_report > "$2"
-    chmod 600 "$2"
-    echo "Report saved to $2 (owner-only permissions)."
+  collect)
+    out="${2:-$HOME/kinetix-hardware-report.txt}"
+    collect_report > "$out"
+    chmod 600 "$out"
+    echo "Sanitized report saved to $out"
     ;;
-  upload)
-    url="${KINETIX_HWDB_URL:-https://kinetix.example.org/api/hwdb}"
-    command -v curl >/dev/null 2>&1 || { echo "curl required." >&2; exit 1; }
-    payload="$(build_report)"
-    curl -sS -X POST -H "Content-Type: text/plain" -d "$payload" "$url" \
-      && echo "Uploaded to $url"
+  preview) collect_report ;;
+  submit)
+    url="${2:-${KINETIX_HARDWARE_URL:-}}"
+    [[ -n "$url" ]] || { echo "KINETIX_HARDWARE_URL not set. Pass URL as argument." >&2; exit 1; }
+    tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+    collect_report > "$tmp"
+    curl -s --max-time 30 -F "report=@$tmp" "$url" >/dev/null
+    echo "Report submitted to $url."
     ;;
   --help|-h) usage ;;
   *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;

@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+# Kinetix Usage Metrics — opt-in anonymized metrics on what bundles are
+# installed and what hardware is in use. Submitted to a public dashboard.
+# Off by default. The user must opt in explicitly.
+set -Eeuo pipefail
+APP="Kinetix Usage Metrics"
+usage() {
+  cat <<'EOF'
+Kinetix Usage Metrics (opt-in)
+Usage:
+  kinetix-usage-metrics status
+  kinetix-usage-metrics enable
+  kinetix-usage-metrics disable
+  kinetix-usage-metrics collect
+  kinetix-usage-metrics submit
+  kinetix-usage-metrics menu
+  kinetix-usage-metrics --help
+
+What is collected (no unique identifiers):
+  - Kinetix version
+  - CPU architecture
+  - RAM range (binned: <4GB, 4-8, 8-16, 16-32, >32)
+  - GPU vendor (NVIDIA/AMD/Intel/other)
+  - Which Kinetix bundles are installed
+  - Whether the system boots EFI or BIOS
+  - A random per-install ID (regenerated on disable)
+
+What is NOT collected: hostname, usernames, MAC addresses, disk serials,
+file contents, network traffic, location.
+
+enable/disable: turns the weekly submission timer on/off.
+collect: prints what would be submitted without sending it.
+submit:  sends the current payload to KINETIX_METRICS_URL (default: unset).
+EOF
+}
+
+state="$HOME/.config/kinetix/metrics-enabled"
+install_id_file="$HOME/.config/kinetix/install-id"
+metrics_url="${KINETIX_METRICS_URL:-}"
+
+gen_install_id() {
+  if [[ ! -f "$install_id_file" ]]; then
+    mkdir -p "$(dirname "$install_id_file")"
+    head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$install_id_file"
+  fi
+  cat "$install_id_file"
+}
+
+ram_bin() {
+  local kb; kb="$(awk '/MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)"
+  if   (( kb < 4*1024*1024 ));    then echo "<4GB"
+  elif (( kb < 8*1024*1024 ));    then echo "4-8GB"
+  elif (( kb < 16*1024*1024 ));   then echo "8-16GB"
+  elif (( kb < 32*1024*1024 ));   then echo "16-32GB"
+  else echo ">32GB"
+  fi
+}
+
+gpu_vendor() {
+  if command -v lspci >/dev/null 2>&1; then
+    if lspci 2>/dev/null | grep -qi 'NVIDIA'; then echo "NVIDIA"
+    elif lspci 2>/dev/null | grep -qiE 'Advanced Micro Devices|AMD'; then echo "AMD"
+    elif lspci 2>/dev/null | grep -qi 'Intel'; then echo "Intel"
+    else echo "other"
+    fi
+  else echo "unknown"; fi
+}
+
+bundles_installed() {
+  # List bundle names whose .desktop or installed packages match.
+  # Simplified: check for presence of a bundle marker file.
+  ls "$HOME/.config/kinetix/installed-bundles"/*.marker 2>/dev/null | xargs -n1 basename 2>/dev/null | sed 's/\.marker$//' | tr '\n' ',' | sed 's/,$//'
+}
+
+collect() {
+  local version; version="$(cat /etc/kinetix-version 2>/dev/null || echo unknown)"
+  local arch; arch="$(dpkg --print-architecture 2>/dev/null || uname -m)"
+  local boot; [[ -d /sys/firmware/efi ]] && boot="EFI" || boot="BIOS"
+  cat <<EOF
+{
+  "install_id": "$(gen_install_id)",
+  "version": "$version",
+  "arch": "$arch",
+  "ram": "$(ram_bin)",
+  "gpu": "$(gpu_vendor)",
+  "boot": "$boot",
+  "bundles": "$(bundles_installed)",
+  "ts": "$(date -u +%FT%TZ)"
+}
+EOF
+}
+
+submit() {
+  [[ -n "$metrics_url" ]] || { echo "KINETIX_METRICS_URL is not set. No data sent." >&2; exit 1; }
+  local payload; payload="$(collect)"
+  curl -s --max-time 15 -H 'Content-Type: application/json' -d "$payload" "$metrics_url" >/dev/null
+  echo "Submitted metrics to $metrics_url."
+}
+
+case "${1:-status}" in
+  status)
+    if [[ -f "$state" ]]; then echo "enabled"; else echo "disabled"; fi
+    [[ -n "$metrics_url" ]] && echo "URL: $metrics_url" || echo "URL: (not set)"
+    ;;
+  enable)
+    mkdir -p "$(dirname "$state")"; touch "$state"
+    gen_install_id >/dev/null
+    # Set up a weekly timer.
+    sudo tee /etc/systemd/system/kinetix-usage-metrics.timer >/dev/null <<EOF
+[Unit]
+Description=Kinetix Usage Metrics (weekly, opt-in)
+
+[Timer]
+OnBootSec=30min
+OnUnitActiveSec=7d
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+    sudo tee /etc/systemd/system/kinetix-usage-metrics.service >/dev/null <<EOF
+[Unit]
+Description=Kinetix Usage Metrics submission
+
+[Service]
+Type=oneshot
+User=$USER
+Environment=HOME=$HOME
+Environment=KINETIX_METRICS_URL=$metrics_url
+ExecStart=$(command -v kinetix-usage-metrics || echo /usr/local/bin/kinetix-usage-metrics) submit
+EOF
+    sudo systemctl daemon-reload
+    sudo systemctl enable --now kinetix-usage-metrics.timer
+    echo "Usage metrics enabled. Weekly submission timer active."
+    collect
+    ;;
+  disable)
+    rm -f "$state" "$install_id_file"
+    sudo systemctl disable --now kinetix-usage-metrics.timer 2>/dev/null || true
+    sudo rm -f /etc/systemd/system/kinetix-usage-metrics.{timer,service}
+    sudo systemctl daemon-reload
+    echo "Usage metrics disabled. Install ID regenerated if you re-enable."
+    ;;
+  collect) collect ;;
+  submit) submit ;;
+  menu)
+    command -v kdialog >/dev/null 2>&1 || { echo "kdialog required." >&2; exit 1; }
+    cur="$(kinetix-usage-metrics status | head -1)"
+    kdialog --title "$APP" --msgbox "Current state: $cur\n\nWhat is collected (no identifiers): version, arch, RAM range, GPU vendor, bundles, install ID.\n\nWhat is NOT: hostname, usernames, MAC, disk serials, files, location."
+    choice="$(kdialog --title "$APP" --menu "Action" \
+      enable  "Enable weekly submission (opt-in)" \
+      disable "Disable and regenerate install ID" \
+      collect "Preview what would be submitted (no send)")" || exit 0
+    case "$choice" in
+      enable|disable) kinetix-usage-metrics "$choice" ;;
+      collect) tmp="$(mktemp)"; kinetix-usage-metrics collect > "$tmp"; kdialog --textbox "$tmp" 500 400; rm -f "$tmp" ;;
+    esac
+    ;;
+  --help|-h) usage ;;
+  *) echo "Unknown command: $1" >&2; usage >&2; exit 2 ;;
+esac
